@@ -5,7 +5,7 @@
 | Path | Content |
 |---|---|
 | `docker-compose.yml` | The services started by `docker compose up` |
-| `.env.example` | Template of the configuration (copy it to `.env`) |
+| `.env.example` | Template of the service configuration (copy it to `.env`) |
 | `database/init/01_schema.sql` | PostgreSQL schema, run automatically the first time the database starts |
 | `databasequeries_reference.sql` | Reference SQL for the backend developers (not run automatically) |
 | `authentik/blueprints/grocery-oidc.yaml` | Authentik blueprint: creates the OIDC provider and application |
@@ -15,7 +15,6 @@
 | Service | Image | Port | Role |
 |---|---|---|---|
 | `postgres` | `postgres:16` | 5432 | Database of the application (schema from `database/init/`) |
-| `authentik-db` | `postgres:16` | - | Database of Authentik only (not exposed) |
 | `authentik-server` | `ghcr.io/goauthentik/server` | 9000, 9443 | SSO provider: login pages and OIDC endpoints |
 | `authentik-worker` | `ghcr.io/goauthentik/server` | - | Authentik background tasks, applies the blueprint |
 | `grocery-sso-service` | `ghcr.io/sdegrocerylistmanager/grocery-sso-service` | 8002 | OIDC login with Authentik and JWT validation |
@@ -49,7 +48,7 @@ docker compose ps           # wait until the containers are "healthy"
 | Variable | Meaning |
 |---|---|
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Application database |
-| `AUTHENTIK_DB`, `AUTHENTIK_DB_USER`, `AUTHENTIK_DB_PASSWORD` | Authentik database |
+| `AUTHENTIK_POSTGRESQL__HOST`, `AUTHENTIK_POSTGRESQL__NAME`, `AUTHENTIK_POSTGRESQL__USER`, `AUTHENTIK_POSTGRESQL__PASSWORD` | Authentik connection to the shared application database |
 | `AUTHENTIK_SECRET_KEY` | Secret used by Authentik to sign its own data. Generate it with `openssl rand -base64 60 \| tr -d "\n"` |
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
@@ -96,8 +95,8 @@ docker compose down                          # remove containers, keep the data
 docker compose down -v                       # remove containers AND all data (databases, admin user)
 ```
 
-If you change `AUTHENTIK_DB_PASSWORD` after the first start, the existing database keeps the old
-password: run `docker compose down -v` to recreate it.
+If you change `POSTGRES_PASSWORD` after the first start, the existing database keeps the old password:
+run `docker compose down -v` to recreate it.
 
 ## Notes
 
