@@ -1,3 +1,6 @@
 [submodule "database"]
 	path = database
 	url = git@github.com:SDEgrocerylistmanager/database.git
+[submodule "db-backend"]
+	path = db-backend
+	url = git@github.com:SDEgrocerylistmanager/db-backend.git
