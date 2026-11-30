@@ -97,7 +97,11 @@ services:
       - .env
 
   db-backend:
-    image: ghcr.io/sdegrocerylistmanager/db-backend:latest
+    build:
+        context: db-backend
+        dockerfile: Dockerfile
+    # TODO: replace
+    #image: ghcr.io/sdegrocerylistmanager/db-backend:latest
     container_name: db-backend
     env_file:
       - .env
