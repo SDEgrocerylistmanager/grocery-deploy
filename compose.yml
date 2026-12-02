@@ -1,6 +1,3 @@
-x-authentik-env: &authentik-env
-  AUTHENTIK_POSTGRESQL__HOST: authentik-db
-
 services:
   postgres:
     image: postgres:16
@@ -18,29 +15,13 @@ services:
       timeout: 3s
       retries: 10
 
-  # Authentik's own database, separate from the application one
-  authentik-db:
-    image: postgres:16
-    container_name: grocery-authentik-db
-    env_file:
-      - .env
-    volumes:
-      - authentik_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${AUTHENTIK_DB_USER:-authentik} -d ${AUTHENTIK_DB:-authentik}"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   # Authentik web server (login and API) on http://localhost:9000
   authentik-server:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2025.10.0}
     container_name: grocery-authentik-server
     command: server
-    # Variables are shared with the worker through the &authentik-env anchor
     env_file:
       - .env
-    environment: *authentik-env
     ports:
       - "9000:9000"
       - "9443:9443"
@@ -48,7 +29,7 @@ services:
       # Blueprints with the OIDC configuration, applied at startup
       - ./authentik/blueprints:/blueprints/custom:ro
     depends_on:
-      authentik-db:
+      postgres:
         condition: service_healthy
 
   # Authentik worker: runs background tasks, including blueprints
@@ -58,30 +39,17 @@ services:
     command: worker
     env_file:
       - .env
-    environment: *authentik-env
     volumes:
       - ./authentik/blueprints:/blueprints/custom:ro
     depends_on:
-      authentik-db:
+      postgres:
         condition: service_healthy
   # Process-centric service: OIDC login with Authentik and JWT validation
   grocery-sso-service:
     image: ghcr.io/sdegrocerylistmanager/grocery-sso-service:latest
     container_name: grocery-sso-service
-    environment:
-      OIDC_CLIENT_SECRET: ${AUTHENTIK_OIDC_CLIENT_SECRET:?set AUTHENTIK_OIDC_CLIENT_SECRET in .env}
-      OIDC_CLIENT_ID: grocery-sso
-      # Opened by the browser, so it must use localhost
-      OIDC_AUTHORIZE_URL: http://localhost:9000/application/o/authorize/
-      OIDC_REDIRECT_URI: http://localhost:8002/auth/callback
-      # Called by the service inside the Docker network
-      OIDC_TOKEN_URL: http://authentik-server:9000/application/o/token/
-      OIDC_JWKS_URL: http://authentik-server:9000/application/o/grocery/jwks/
-      # Authentik builds "iss" from the host of the request: the service asks
-      # for tokens as authentik-server, so that is the issuer to expect
-      OIDC_ISSUER: http://authentik-server:9000/application/o/grocery/
-      # Optional: where the user lands after login (empty = JSON response)
-      FRONTEND_URL: ${FRONTEND_URL:-}
+    env_file:
+      - .env
     ports:
       - "8002:8002"
     depends_on:
@@ -111,6 +79,28 @@ services:
       postgres:
         condition: service_healthy
 
+  # Adapter to the Telegram Bot API. It has no authentication, so it is internal only:
+  # no published port, the orchestrator reaches it at http://grocery-telegram-adapter:8005
+  grocery-telegram-adapter:
+    image: ghcr.io/sdegrocerylistmanager/grocery-telegram-adapter:latest
+    container_name: grocery-telegram-adapter
+    env_file:
+      - .env
+
+  # Process-centric service: the only entry point of the frontend.
+  # Composes SSO, backend, categorizer and Telegram adapter; it needs no secret.
+  grocery-orchestrator:
+    image: ghcr.io/sdegrocerylistmanager/grocery-orchestrator:latest
+    container_name: grocery-orchestrator
+    env_file:
+      - .env
+    ports:
+      - "8004:8004"
+    depends_on:
+      - grocery-sso-service
+      - db-backend
+      - grocery-categorizer
+      - grocery-telegram-adapter
+
 volumes:
   pgdata:
-  authentik_pgdata:
