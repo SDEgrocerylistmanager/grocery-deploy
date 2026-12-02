@@ -1,0 +1,99 @@
+#!/bin/sh
+# Creates .env from .env.example and fills every secret with a random value.
+#
+#   ./tools/setup_env.sh           create .env (refuses if it already exists)
+#   ./tools/setup_env.sh --force   overwrite an existing .env
+#
+# Overwriting .env on a stack that already ran is dangerous: the database keeps
+# its old password and Authentik its old secret key. In that case also run
+# "docker compose down -v" (it deletes all data, including the Authentik admin).
+
+set -eu
+
+cd "$(dirname "$0")/.."
+
+FORCE=0
+case "${1:-}" in
+    --force) FORCE=1 ;;
+    "") ;;
+    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1 (use --force or --help)" >&2; exit 2 ;;
+esac
+
+if [ ! -f .env.example ]; then
+    echo "Error: .env.example not found in $(pwd)" >&2
+    exit 1
+fi
+
+if [ -f .env ] && [ "$FORCE" -ne 1 ]; then
+    echo "Error: .env already exists. Use --force to overwrite it" >&2
+    echo "(then run 'docker compose down -v' if the stack already ran)." >&2
+    exit 1
+fi
+
+if ! command -v openssl >/dev/null 2>&1; then
+    echo "Error: openssl is required to generate the secrets" >&2
+    exit 1
+fi
+
+# Value of a key in .env.example (used to keep the Authentik DB settings in sync)
+example_value() {
+    grep -E "^$1=" .env.example | head -n 1 | cut -d= -f2-
+}
+
+# Hex only for the database password: it is also used inside connection URLs
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+AUTHENTIK_SECRET_KEY=$(openssl rand -base64 60 | tr -d '\n')
+AUTHENTIK_OIDC_CLIENT_SECRET=$(openssl rand -hex 32)
+LOCAL_JWT_SECRET=$(openssl rand -hex 32)
+
+# Authentik shares the app database: copy the same host, name, user and password
+AUTHENTIK_POSTGRESQL__HOST=$(example_value POSTGRES_HOST)
+AUTHENTIK_POSTGRESQL__NAME=$(example_value POSTGRES_DB)
+AUTHENTIK_POSTGRESQL__USER=$(example_value POSTGRES_USER)
+AUTHENTIK_POSTGRESQL__PASSWORD=$POSTGRES_PASSWORD
+
+export POSTGRES_PASSWORD AUTHENTIK_SECRET_KEY AUTHENTIK_OIDC_CLIENT_SECRET LOCAL_JWT_SECRET \
+    AUTHENTIK_POSTGRESQL__HOST AUTHENTIK_POSTGRESQL__NAME AUTHENTIK_POSTGRESQL__USER \
+    AUTHENTIK_POSTGRESQL__PASSWORD
+
+# Rewrite only these keys, keep every other line (comments included) as it is.
+# Values are passed through ENVIRON, so characters like / + = are safe.
+TMP=$(mktemp)
+trap 'rm -f "$TMP"' EXIT
+awk '
+BEGIN {
+    n = split("POSTGRES_PASSWORD AUTHENTIK_SECRET_KEY AUTHENTIK_OIDC_CLIENT_SECRET LOCAL_JWT_SECRET AUTHENTIK_POSTGRESQL__HOST AUTHENTIK_POSTGRESQL__NAME AUTHENTIK_POSTGRESQL__USER AUTHENTIK_POSTGRESQL__PASSWORD", keys, " ")
+    for (i = 1; i <= n; i++) set[keys[i]] = 1
+}
+{
+    eq = index($0, "=")
+    if ($0 !~ /^#/ && eq > 0) {
+        key = substr($0, 1, eq - 1)
+        if (key in set) { print key "=" ENVIRON[key]; next }
+    }
+    print
+}
+' .env.example > "$TMP"
+
+if grep -q '=change-me$' "$TMP"; then
+    echo "Error: some values are still 'change-me':" >&2
+    grep '=change-me$' "$TMP" >&2
+    exit 1
+fi
+
+mv "$TMP" .env
+trap - EXIT
+chmod 600 .env
+
+echo "Created .env with new random secrets."
+echo "Optional: add USDA_API_KEY and TELEGRAM_BOT_TOKEN to .env."
+
+if [ ! -f database/init/init_tables.sql ] || [ ! -f db-backend/Dockerfile ]; then
+    echo
+    echo "Warning: the git submodules are missing (database/, db-backend/). Run:"
+    echo "  git submodule update --init"
+fi
+
+echo
+echo "Next: docker compose up -d"

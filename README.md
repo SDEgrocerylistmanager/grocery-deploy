@@ -35,20 +35,33 @@ for both platforms, pull it once with
 
 ## Quick start
 
-Requirements: Docker with Docker Compose.
+Requirements: Git, Docker with Docker Compose, `openssl`.
 
 ```
-cp .env.example .env        # then edit the values, see below
+git clone --recurse-submodules -b dev https://github.com/SDEgrocerylistmanager/grocery-deploy.git
+cd grocery-deploy
+./tools/setup_env.sh        # creates .env with random secrets
 docker compose up -d
 docker compose ps           # wait until the containers are "healthy"
 ```
+
+If you cloned without `--recurse-submodules`, the folders `database/` and `db-backend/` are empty:
+run `git submodule update --init` (without a GitHub SSH key:
+`git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init`).
+
+`./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
+run `docker compose down -v` too: the database keeps the password it was created with.
+
+The first start takes about 30 seconds more: until Authentik has applied the blueprint, the
+discovery document below answers `404`.
 
 ### Configuration (`.env`)
 
 | Variable | Meaning |
 |---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Application database |
-| `AUTHENTIK_POSTGRESQL__HOST`, `AUTHENTIK_POSTGRESQL__NAME`, `AUTHENTIK_POSTGRESQL__USER`, `AUTHENTIK_POSTGRESQL__PASSWORD` | Authentik connection to the shared application database |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` | Database, shared by the application and Authentik |
+| `AUTHENTIK_POSTGRESQL__HOST`, `AUTHENTIK_POSTGRESQL__NAME`, `AUTHENTIK_POSTGRESQL__USER`, `AUTHENTIK_POSTGRESQL__PASSWORD` | Authentik connection to the same database: must match the four `POSTGRES_*` values (the script keeps them in sync) |
+| `LOCAL_JWT_SECRET` | `db-backend`: signs its local tokens (`POST /auth/login`), at least 32 bytes. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_SECRET_KEY` | Secret used by Authentik to sign its own data. Generate it with `openssl rand -base64 60 \| tr -d "\n"` |
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
@@ -100,8 +113,8 @@ run `docker compose down -v` to recreate it.
 
 ## Notes
 
-- The default passwords in `.env.example` (`change-me`) are only for local development.
-  Use real values before any demo on a shared machine.
+- The `change-me` values in `.env.example` are placeholders: `./tools/setup_env.sh` replaces all of
+  them. `./tools/gen_auth_secrets.sh` only prints two new Authentik secrets, for whoever edits `.env` by hand.
 - Ports 5432, 9000 and 9443 are published on the host for development. Internal services
   (categorizer, adapters) will not be exposed.
 
