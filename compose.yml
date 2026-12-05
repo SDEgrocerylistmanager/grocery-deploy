@@ -102,5 +102,23 @@ services:
       - grocery-categorizer
       - grocery-telegram-adapter
 
+  # Web UI on http://localhost:8000 (static files served by nginx).
+  # No env_file: it needs no secret, and its URLs are the ones the BROWSER uses,
+  # while SSO_URL in .env is the internal address used by the orchestrator.
+  grocery-frontend:
+    image: ghcr.io/sdegrocerylistmanager/grocery-frontend:latest
+    container_name: grocery-frontend
+    environment:
+      ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-http://localhost:8004}
+      SSO_URL: ${PUBLIC_SSO_URL:-http://localhost:8002}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
 volumes:
   pgdata:

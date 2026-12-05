@@ -22,9 +22,10 @@
 | `grocery-categorizer` | `ghcr.io/sdegrocerylistmanager/grocery-categorizer` | - | Assigns items to supermarket departments (internal, port 8003 only inside Docker) |
 | `grocery-telegram-adapter` | `ghcr.io/sdegrocerylistmanager/grocery-telegram-adapter` | - | Sends messages with the Telegram bot (internal, port 8005 only inside Docker, no authentication) |
 | `grocery-orchestrator` | `ghcr.io/sdegrocerylistmanager/grocery-orchestrator` | 8004 | Entry point of the frontend: composes SSO, backend, categorizer and Telegram adapter |
+| `grocery-frontend` | `ghcr.io/sdegrocerylistmanager/grocery-frontend` | 8000 | Web UI: open <http://localhost:8000> and log in |
 
-The remaining services (healthcheck adapter, frontend) are added to the compose file as their
-images get published on `ghcr.io/sdegrocerylistmanager/<service>:latest`. Each one has its own
+The remaining service (healthcheck adapter) is added to the compose file as their
+image gets published on `ghcr.io/sdegrocerylistmanager/<service>:latest`. Each service has its own
 repository with its own CI.
 
 **Apple Silicon:** the `db-backend` image is published for `linux/amd64` only, so
@@ -67,6 +68,9 @@ discovery document below answers `404`.
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
+| `FRONTEND_URL` | SSO service: where the browser goes after login, `http://localhost:8000/` (the frontend) |
+| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: orchestrator and SSO service as the **browser** reaches them (defaults `http://localhost:8004`, `http://localhost:8002`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
+| `TELEGRAM_BOT_USERNAME` | Optional, frontend: username of the bot, adds an *Open the bot* link to the Telegram pop-up |
 
 `.env` is ignored by git: never commit it. Compose refuses to start if a required secret is missing.
 
