@@ -9,6 +9,7 @@
 | `database/init/01_schema.sql` | PostgreSQL schema, run automatically the first time the database starts |
 | `databasequeries_reference.sql` | Reference SQL for the backend developers (not run automatically) |
 | `authentik/blueprints/grocery-oidc.yaml` | Authentik blueprint: creates the OIDC provider and application |
+| `authentik/blueprints/grocery-enrollment.yaml` | Authentik blueprint: the *Sign up* flow, so users create their own account |
 
 ## Services started today
 
@@ -45,6 +46,15 @@ cd grocery-deploy
 docker compose up -d
 docker compose ps           # wait until the containers are "healthy"
 ```
+
+Then open <http://localhost:8000> and press **Log in**:
+
+- **users** press **Sign up** on the login page and create their own account (username, name,
+  email, password of at least 8 characters). They are ordinary users, with no access to the
+  Authentik admin interface;
+- **the administrator** creates the user `akadmin` once, at
+  <http://localhost:9000/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
+  manage Authentik (<http://localhost:9000/if/admin/>), not as an everyday account.
 
 If you cloned without `--recurse-submodules`, the folders `database/` and `db-backend/` are empty:
 run `git submodule update --init` (without a GitHub SSH key:
@@ -84,6 +94,11 @@ discovery document below answers `404`.
      scopes `openid profile email`, RS256 signatures);
    - the application `Grocery List Manager` (slug `grocery`);
    - the only allowed redirect URI: `http://localhost:8002/auth/callback`.
+
+   It also applies `authentik/blueprints/grocery-enrollment.yaml`, which adds **Sign up** to the
+   login page: the flow `grocery-enrollment` asks for username, name, email and password (at least
+   8 characters) and creates an *external* user, who can use the app but not the Authentik admin
+   interface. Only `akadmin` is an administrator.
 3. Check that it works: the discovery document must answer.
 
 ```

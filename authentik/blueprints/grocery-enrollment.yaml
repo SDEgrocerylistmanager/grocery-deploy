@@ -1,0 +1,148 @@
+# Authentik blueprint: lets people create their own account ("Sign up" on the
+# login page). New accounts are ordinary users of the app: external users,
+# with no access to the Authentik admin interface. Only akadmin is an admin.
+# Based on Authentik's example blueprints/example/flows-enrollment-2-stage.yaml.
+version: 1
+metadata:
+  name: Grocery List Manager - Sign up
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  # The sign-up flow, only for people who are not logged in
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: grocery-enrollment
+    attrs:
+      name: Grocery List Manager sign up
+      title: Create your account
+      designation: enrollment
+      authentication: require_unauthenticated
+
+  # Fields of the form
+  - model: authentik_stages_prompt.prompt
+    id: field-username
+    identifiers:
+      name: grocery-enrollment-field-username
+    attrs:
+      field_key: username
+      label: Username
+      type: username
+      required: true
+      placeholder: Username
+      order: 0
+  - model: authentik_stages_prompt.prompt
+    id: field-name
+    identifiers:
+      name: grocery-enrollment-field-name
+    attrs:
+      field_key: name
+      label: Name
+      type: text
+      required: true
+      placeholder: Name
+      order: 1
+  - model: authentik_stages_prompt.prompt
+    id: field-email
+    identifiers:
+      name: grocery-enrollment-field-email
+    attrs:
+      field_key: email
+      label: Email
+      type: email
+      required: true
+      placeholder: Email
+      order: 2
+  - model: authentik_stages_prompt.prompt
+    id: field-password
+    identifiers:
+      name: grocery-enrollment-field-password
+    attrs:
+      field_key: password
+      label: Password
+      type: password
+      required: true
+      placeholder: Password (at least 8 characters)
+      order: 3
+  - model: authentik_stages_prompt.prompt
+    id: field-password-repeat
+    identifiers:
+      name: grocery-enrollment-field-password-repeat
+    attrs:
+      field_key: password_repeat
+      label: Password (repeat)
+      type: password
+      required: true
+      placeholder: Password (repeat)
+      order: 4
+
+  # Rejects passwords shorter than 8 characters
+  - model: authentik_policies_password.passwordpolicy
+    id: password-policy
+    identifiers:
+      name: grocery-enrollment-password-length
+    attrs:
+      password_field: password
+      length_min: 8
+      amount_uppercase: 0
+      amount_lowercase: 0
+      amount_digits: 0
+      amount_symbols: 0
+      error_message: The password must be at least 8 characters long.
+
+  # One page with all the fields
+  - model: authentik_stages_prompt.promptstage
+    id: prompt-stage
+    identifiers:
+      name: grocery-enrollment-prompt
+    attrs:
+      fields:
+        - !KeyOf field-username
+        - !KeyOf field-name
+        - !KeyOf field-email
+        - !KeyOf field-password
+        - !KeyOf field-password-repeat
+      validation_policies:
+        - !KeyOf password-policy
+
+  # Creates the user as an external user (no admin interface), then logs them in
+  - model: authentik_stages_user_write.userwritestage
+    id: user-write
+    identifiers:
+      name: grocery-enrollment-user-write
+    attrs:
+      user_creation_mode: always_create
+      user_type: external
+      create_users_as_inactive: false
+  - model: authentik_stages_user_login.userloginstage
+    id: user-login
+    identifiers:
+      name: grocery-enrollment-user-login
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf prompt-stage
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf user-write
+      order: 20
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf user-login
+      order: 100
+
+  # Adds the "Sign up" link to Authentik's default login page. user_fields
+  # repeats Authentik's default (blueprints/default/flow-default-authentication-flow.yaml):
+  # the stage is validated as a whole, and without it the update is rejected.
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      enrollment_flow: !KeyOf flow
