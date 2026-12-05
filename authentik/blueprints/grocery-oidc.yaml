@@ -5,6 +5,42 @@ metadata:
   labels:
     blueprints.goauthentik.io/instantiate: "true"
 entries:
+  # Logout: closes the Authentik session (so the next login asks for the
+  # credentials again and another user can log in), then goes back to the
+  # frontend. Run by the end-session endpoint, which grocery-sso-service's
+  # /auth/logout redirects to.
+  - model: authentik_flows.flow
+    id: logout-flow
+    identifiers:
+      slug: grocery-logout
+    attrs:
+      name: Grocery List Manager logout
+      title: Logging out
+      designation: invalidation
+      authentication: none
+  - model: authentik_stages_user_logout.userlogoutstage
+    id: logout-stage
+    identifiers:
+      name: grocery-logout-user-logout
+  - model: authentik_stages_redirect.redirectstage
+    id: logout-redirect
+    identifiers:
+      name: grocery-logout-back-to-frontend
+    attrs:
+      mode: static
+      target_static: !Env [FRONTEND_URL, "http://localhost:8000/"]
+      keep_context: false
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf logout-flow
+      stage: !KeyOf logout-stage
+      order: 0
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf logout-flow
+      stage: !KeyOf logout-redirect
+      order: 10
+
   # OAuth2/OIDC provider used by grocery-sso-service
   - model: authentik_providers_oauth2.oauth2provider
     id: grocery-provider
@@ -16,9 +52,9 @@ entries:
       client_id: grocery-sso
       # The secret comes from .env (environment variable), it is not written here
       client_secret: !Env AUTHENTIK_OIDC_CLIENT_SECRET
-      # Authentik's built-in flows for login and logout
+      # Login: Authentik's built-in flow. Logout: grocery-logout above
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
-      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      invalidation_flow: !KeyOf logout-flow
       # Certificate used by Authentik to sign the JWTs
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
       # Token "sub" = user id (stable, does not change if the username changes)
