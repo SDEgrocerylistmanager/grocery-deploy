@@ -1,0 +1,67 @@
+title: Grocery List Manager
+subtitle: Service dashboard
+logo: false
+header: true
+footer: false
+columns: 3
+theme: default
+
+services:
+  - name: Application
+    icon: fas fa-shopping-basket
+    items:
+      - name: grocery-frontend
+        subtitle: Web UI
+        icon: fas fa-desktop
+        url: http://localhost:8000
+        target: _blank
+      - name: grocery-orchestrator
+        subtitle: Frontend entry point
+        icon: fas fa-project-diagram
+        url: http://localhost:8004
+        target: _blank
+      - name: grocery-sso-service
+        subtitle: Login and token validation
+        icon: fas fa-user-lock
+        url: http://localhost:8002
+        target: _blank
+      - name: db-backend
+        subtitle: REST API and Swagger UI
+        icon: fas fa-database
+        url: http://localhost:8080/api/docs
+        target: _blank
+      - name: grocery-categorizer
+        subtitle: Internal item categorization service
+        icon: fas fa-tags
+        tag: internal
+      - name: grocery-telegram-adapter
+        subtitle: Internal Telegram Bot API adapter
+        icon: fab fa-telegram
+        tag: internal
+
+  - name: Infrastructure
+    icon: fas fa-server
+    items:
+      - name: authentik-server
+        subtitle: SSO provider and administration
+        icon: fas fa-id-card
+        url: http://localhost:9000
+        target: _blank
+      - name: authentik-initial-setup
+        subtitle: Create the initial Authentik administrator
+        icon: fas fa-user-plus
+        url: http://localhost:9000/if/flow/initial-setup/
+        target: _blank
+      - name: authentik-worker
+        subtitle: Background tasks and blueprints
+        icon: fas fa-cogs
+        tag: background
+      - name: postgres
+        subtitle: Application and Authentik database
+        icon: fas fa-database
+        tag: database
+      - name: homer
+        subtitle: This dashboard
+        icon: fas fa-home
+        url: http://localhost:6767
+        target: _blank
