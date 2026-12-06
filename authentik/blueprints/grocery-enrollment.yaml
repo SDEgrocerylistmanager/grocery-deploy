@@ -62,7 +62,7 @@ entries:
       label: Password
       type: password
       required: true
-      placeholder: Password (at least 8 characters)
+      placeholder: Password
       order: 3
   - model: authentik_stages_prompt.prompt
     id: field-password-repeat
@@ -76,19 +76,19 @@ entries:
       placeholder: Password (repeat)
       order: 4
 
-  # Rejects passwords shorter than 8 characters
+  # Any non-empty password is accepted (demo setup): raise length_min for real use
   - model: authentik_policies_password.passwordpolicy
     id: password-policy
     identifiers:
       name: grocery-enrollment-password-length
     attrs:
       password_field: password
-      length_min: 8
+      length_min: 1
       amount_uppercase: 0
       amount_lowercase: 0
       amount_digits: 0
       amount_symbols: 0
-      error_message: The password must be at least 8 characters long.
+      error_message: The password cannot be empty.
 
   # One page with all the fields
   - model: authentik_stages_prompt.promptstage
