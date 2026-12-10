@@ -60,6 +60,11 @@ services:
         subtitle: Application and Authentik database
         icon: fas fa-database
         tag: database
+      - name: portainer
+        subtitle: Docker container management UI
+        icon: fas fa-dharmachakra
+        url: http://localhost:9444
+        target: _blank
       - name: homer
         subtitle: This dashboard
         icon: fas fa-home

@@ -142,7 +142,7 @@ run `docker compose down -v` to recreate it.
 - Radice Lorenzo @radix54
 
 ## License
-Copyright (C) 2026  Palmieri Filippo, Radice Lorenzo
+Copyright (C) 2026 Palmieri Filippo, Radice Lorenzo
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

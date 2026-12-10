@@ -120,6 +120,19 @@ services:
       timeout: 3s
       retries: 5
 
+  # Container management UI on http://localhost:9444
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: grocery-portainer
+    volumes:
+      # Persist Portainer's data (users, settings, endpoint state)
+      - portainerdata:/data
+      # Read-only access to the Docker daemon for managing containers
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "9444:9000"
+    restart: unless-stopped
+
   homer:
     image: b4bz/homer
     container_name: homer
@@ -134,3 +147,4 @@ services:
 
 volumes:
   pgdata:
+  portainerdata:
