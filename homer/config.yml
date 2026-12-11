@@ -42,12 +42,12 @@ services:
       - name: grocery-orchestrator
         subtitle: Frontend entry point
         icon: fas fa-project-diagram
-        url: http://localhost:8004
+        url: http://localhost:8004/api/docs
         target: _blank
       - name: grocery-sso-service
         subtitle: Login and token validation
         icon: fas fa-user-lock
-        url: http://localhost:8002
+        url: http://localhost:8002/docs
         target: _blank
       - name: db-backend
         subtitle: REST API and Swagger UI
