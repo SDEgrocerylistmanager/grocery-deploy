@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:16
-    container_name: grocery-postgres
+    container_name: postgres
     env_file:
       - .env
     volumes:
@@ -18,7 +18,7 @@ services:
   # Authentik web server (login and API) on http://localhost:9000
   authentik-server:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2025.10.0}
-    container_name: grocery-authentik-server
+    container_name: authentik-server
     command: server
     env_file:
       - .env
@@ -35,7 +35,7 @@ services:
   # Authentik worker: runs background tasks, including blueprints
   authentik-worker:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2025.10.0}
-    container_name: grocery-authentik-worker
+    container_name: authentik-worker
     command: worker
     env_file:
       - .env
@@ -119,7 +119,7 @@ services:
   # Container management UI on http://localhost:9444
   portainer:
     image: portainer/portainer-ce:latest
-    container_name: grocery-portainer
+    container_name: portainer
     volumes:
       # Persist Portainer's data (users, settings, endpoint state)
       - portainerdata:/data
@@ -146,7 +146,7 @@ services:
     container_name: healthchecker
     env_file:
       - .env
-    restart: unless-stopped
+    restart: on-failure:10
 
 volumes:
   pgdata:
