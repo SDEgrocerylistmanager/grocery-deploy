@@ -143,6 +143,8 @@ services:
 
   healthcheck:
     image: ghcr.io/radix54/healthcheck-myserver
+    # Published for amd64 only: on Apple Silicon it runs under emulation
+    platform: linux/amd64
     container_name: healthchecker
     env_file:
       - .env
