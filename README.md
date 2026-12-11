@@ -55,6 +55,13 @@ Then open <http://localhost:8000> and press **Log in**:
 If you cloned without `--recurse-submodules`, the folder `database/` is empty:
 run `git submodule update --init`.
 
+**Optional, local language model:** with [Ollama](https://ollama.com/download) installed and
+running, `./tools/setup_env.sh --ollama` downloads a small model (about 2 GB) and enables it in
+`.env`, also when `.env` already exists (nothing else is changed). The categorizer then asks it
+about the items that USDA and its keyword rules do not know. Without it those items go to `Other`.
+On Linux, Ollama must also listen on an address the containers can reach (`OLLAMA_HOST=0.0.0.0`;
+keep port 11434 closed to the outside).
+
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.
 
@@ -72,6 +79,7 @@ discovery document below answers `404`.
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | Optional, categorizer: local language model (empty URL = not used), set by `setup_env.sh --ollama` |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
 | `FRONTEND_URL` | SSO service: where the browser goes after login, `http://localhost:8000/` (the frontend) |
 | `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: orchestrator and SSO service as the **browser** reaches them (defaults `http://localhost:8004`, `http://localhost:8002`). They are separate from `SSO_URL`, the internal address used by the orchestrator |

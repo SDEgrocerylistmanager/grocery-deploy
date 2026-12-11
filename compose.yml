@@ -63,6 +63,9 @@ services:
     container_name: grocery-categorizer
     env_file:
       - .env
+    # Optional Ollama on the host (OLLAMA_URL). Docker Desktop has this name already, Linux does not
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   db-backend:
     image: ghcr.io/sdegrocerylistmanager/db-backend:latest
