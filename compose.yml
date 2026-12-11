@@ -65,11 +65,7 @@ services:
       - .env
 
   db-backend:
-    build:
-        context: db-backend
-        dockerfile: Dockerfile
-    # TODO: replace
-    #image: ghcr.io/sdegrocerylistmanager/db-backend:latest
+    image: ghcr.io/sdegrocerylistmanager/db-backend:latest
     container_name: db-backend
     env_file:
       - .env
@@ -143,6 +139,13 @@ services:
     user: 1000:1000 # default
     environment:
       - INIT_ASSETS=1 # default, requires the config directory to be writable for the container user (see user option)
+    restart: unless-stopped
+
+  healthcheck:
+    image: ghcr.io/radix54/healthcheck-myserver
+    container_name: healthchecker
+    env_file:
+      - .env
     restart: unless-stopped
 
 volumes:

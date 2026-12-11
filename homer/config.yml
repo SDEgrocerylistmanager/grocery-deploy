@@ -7,6 +7,30 @@ columns: 3
 theme: default
 
 services:
+  - name: Initialization
+    icon: fas fa-rocket
+    items:
+      - name: authentik-initial-setup
+        subtitle: Create the initial Authentik administrator
+        icon: fas fa-user-plus
+        url: http://localhost:9000/if/flow/initial-setup/
+        target: _blank
+      - name: healthchecks.io
+        subtitle: Create a healthcheck and obtain its UUID
+        icon: fas fa-heartbeat
+        url: https://healthchecks.io/
+        target: _blank
+      - name: Telegram BotFather
+        subtitle: Create a bot and obtain its token
+        icon: fab fa-telegram
+        url: https://t.me/BotFather
+        target: _blank
+      - name: USDA FoodData Central
+        subtitle: Request a USDA_API_KEY
+        icon: fas fa-key
+        url: https://fdc.nal.usda.gov/api-key-signup.html
+        target: _blank
+
   - name: Application
     icon: fas fa-shopping-basket
     items:
@@ -46,11 +70,6 @@ services:
         subtitle: SSO provider and administration
         icon: fas fa-id-card
         url: http://localhost:9000
-        target: _blank
-      - name: authentik-initial-setup
-        subtitle: Create the initial Authentik administrator
-        icon: fas fa-user-plus
-        url: http://localhost:9000/if/flow/initial-setup/
         target: _blank
       - name: authentik-worker
         subtitle: Background tasks and blueprints
