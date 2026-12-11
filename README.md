@@ -9,6 +9,7 @@
 | `database/init/01_schema.sql` | PostgreSQL schema, run automatically the first time the database starts |
 | `databasequeries_reference.sql` | Reference SQL for the backend developers (not run automatically) |
 | `authentik/blueprints/grocery-oidc.yaml` | Authentik blueprint: creates the OIDC provider and application |
+| `authentik/blueprints/grocery-enrollment.yaml` | Authentik blueprint: the *Sign up* flow, so users create their own account |
 
 ## Services started today
 
@@ -22,9 +23,10 @@
 | `grocery-categorizer` | `ghcr.io/sdegrocerylistmanager/grocery-categorizer` | - | Assigns items to supermarket departments (internal, port 8003 only inside Docker) |
 | `grocery-telegram-adapter` | `ghcr.io/sdegrocerylistmanager/grocery-telegram-adapter` | - | Sends messages with the Telegram bot (internal, port 8005 only inside Docker, no authentication) |
 | `grocery-orchestrator` | `ghcr.io/sdegrocerylistmanager/grocery-orchestrator` | 8004 | Entry point of the frontend: composes SSO, backend, categorizer and Telegram adapter |
+| `grocery-frontend` | `ghcr.io/sdegrocerylistmanager/grocery-frontend` | 8000 | Web UI: open <http://localhost:8000> and log in |
 
-The remaining services (healthcheck adapter, frontend) are added to the compose file as their
-images get published on `ghcr.io/sdegrocerylistmanager/<service>:latest`. Each one has its own
+The remaining service (healthcheck adapter) is added to the compose file as their
+image gets published on `ghcr.io/sdegrocerylistmanager/<service>:latest`. Each service has its own
 repository with its own CI.
 
 **Apple Silicon:** the `db-backend` image is published for `linux/amd64` only, so
@@ -35,25 +37,50 @@ for both platforms, pull it once with
 
 ## Quick start
 
-Requirements: Docker with Docker Compose.
+Requirements: Git, Docker with Docker Compose, `openssl`.
 
 ```
-cp .env.example .env        # then edit the values, see below
+git clone --recurse-submodules -b dev https://github.com/SDEgrocerylistmanager/grocery-deploy.git
+cd grocery-deploy
+./tools/setup_env.sh        # creates .env with random secrets
 docker compose up -d
 docker compose ps           # wait until the containers are "healthy"
 ```
+
+Then open <http://localhost:8000> and press **Log in**:
+
+- **users** press **Sign up** on the login page and create their own account (username, name,
+  email, password of any length). They are ordinary users, with no access to the
+  Authentik admin interface;
+- **the administrator** creates the user `akadmin` once, at
+  <http://localhost:9000/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
+  manage Authentik (<http://localhost:9000/if/admin/>), not as an everyday account.
+
+If you cloned without `--recurse-submodules`, the folders `database/` and `db-backend/` are empty:
+run `git submodule update --init` (without a GitHub SSH key:
+`git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init`).
+
+`./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
+run `docker compose down -v` too: the database keeps the password it was created with.
+
+The first start takes about 30 seconds more: until Authentik has applied the blueprint, the
+discovery document below answers `404`.
 
 ### Configuration (`.env`)
 
 | Variable | Meaning |
 |---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Application database |
-| `AUTHENTIK_POSTGRESQL__HOST`, `AUTHENTIK_POSTGRESQL__NAME`, `AUTHENTIK_POSTGRESQL__USER`, `AUTHENTIK_POSTGRESQL__PASSWORD` | Authentik connection to the shared application database |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` | Database, shared by the application and Authentik |
+| `AUTHENTIK_POSTGRESQL__HOST`, `AUTHENTIK_POSTGRESQL__NAME`, `AUTHENTIK_POSTGRESQL__USER`, `AUTHENTIK_POSTGRESQL__PASSWORD` | Authentik connection to the same database: must match the four `POSTGRES_*` values (the script keeps them in sync) |
+| `LOCAL_JWT_SECRET` | `db-backend`: signs its local tokens (`POST /auth/login`), at least 32 bytes. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_SECRET_KEY` | Secret used by Authentik to sign its own data. Generate it with `openssl rand -base64 60 \| tr -d "\n"` |
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
+| `FRONTEND_URL` | SSO service: where the browser goes after login, `http://localhost:8000/` (the frontend) |
+| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: orchestrator and SSO service as the **browser** reaches them (defaults `http://localhost:8004`, `http://localhost:8002`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
+| `TELEGRAM_BOT_USERNAME` | Optional, frontend: username of the bot, adds an *Open the bot* link to the Telegram pop-up |
 
 `.env` is ignored by git: never commit it. Compose refuses to start if a required secret is missing.
 
@@ -67,6 +94,11 @@ docker compose ps           # wait until the containers are "healthy"
      scopes `openid profile email`, RS256 signatures);
    - the application `Grocery List Manager` (slug `grocery`);
    - the only allowed redirect URI: `http://localhost:8002/auth/callback`.
+
+   It also applies `authentik/blueprints/grocery-enrollment.yaml`, which adds **Sign up** to the
+   login page: the flow `grocery-enrollment` asks for username, name, email and password (any
+   length, for the demo) and creates an *external* user, who can use the app but not the Authentik admin
+   interface. Only `akadmin` is an administrator.
 3. Check that it works: the discovery document must answer.
 
 ```
@@ -100,8 +132,8 @@ run `docker compose down -v` to recreate it.
 
 ## Notes
 
-- The default passwords in `.env.example` (`change-me`) are only for local development.
-  Use real values before any demo on a shared machine.
+- The `change-me` values in `.env.example` are placeholders: `./tools/setup_env.sh` replaces all of
+  them. `./tools/gen_auth_secrets.sh` only prints two new Authentik secrets, for whoever edits `.env` by hand.
 - Ports 5432, 9000 and 9443 are published on the host for development. Internal services
   (categorizer, adapters) will not be exposed.
 
@@ -110,7 +142,7 @@ run `docker compose down -v` to recreate it.
 - Radice Lorenzo @radix54
 
 ## License
-Copyright (C) 2026  Palmieri Filippo, Radice Lorenzo
+Copyright (C) 2026 Palmieri Filippo, Radice Lorenzo
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
