@@ -4,7 +4,7 @@
 
 | Path | Content |
 |---|---|
-| `docker-compose.yml` | The services started by `docker compose up` |
+| `compose.yml` | The services started by `docker compose up` |
 | `.env.example` | Template of the service configuration (copy it to `.env`) |
 | `database/init/01_schema.sql` | PostgreSQL schema, run automatically the first time the database starts |
 | `databasequeries_reference.sql` | Reference SQL for the backend developers (not run automatically) |
@@ -24,23 +24,19 @@
 | `grocery-telegram-adapter` | `ghcr.io/sdegrocerylistmanager/grocery-telegram-adapter` | - | Sends messages with the Telegram bot (internal, port 8005 only inside Docker, no authentication) |
 | `grocery-orchestrator` | `ghcr.io/sdegrocerylistmanager/grocery-orchestrator` | 8004 | Entry point of the frontend: composes SSO, backend, categorizer and Telegram adapter |
 | `grocery-frontend` | `ghcr.io/sdegrocerylistmanager/grocery-frontend` | 8000 | Web UI: open <http://localhost:8000> and log in |
+| `healthcheck` | `ghcr.io/radix54/healthcheck-myserver` | - | Sends heartbeats to healthchecks.io (needs `HC_UUID`) |
+| `homer` | `b4bz/homer` | 6767 | Development tool: page with the links to all the services |
+| `portainer` | `portainer/portainer-ce` | 9444 | Development tool: state and logs of the containers |
 
-The remaining service (healthcheck adapter) is added to the compose file as their
-image gets published on `ghcr.io/sdegrocerylistmanager/<service>:latest`. Each service has its own
-repository with its own CI.
-
-**Apple Silicon:** the `db-backend` image is published for `linux/amd64` only, so
-`docker compose pull` fails with `no matching manifest for linux/arm64`. Until it is published
-for both platforms, pull it once with
-`docker pull --platform linux/amd64 ghcr.io/sdegrocerylistmanager/db-backend:latest`
-(it then runs under emulation).
+Each of our services has its own repository with its own CI, which publishes the image for
+`linux/amd64` and `linux/arm64` (Apple Silicon).
 
 ## Quick start
 
 Requirements: Git, Docker with Docker Compose, `openssl`.
 
 ```
-git clone --recurse-submodules -b dev https://github.com/SDEgrocerylistmanager/grocery-deploy.git
+git clone --recurse-submodules https://github.com/SDEgrocerylistmanager/grocery-deploy.git
 cd grocery-deploy
 ./tools/setup_env.sh        # creates .env with random secrets
 docker compose up -d
@@ -56,9 +52,8 @@ Then open <http://localhost:8000> and press **Log in**:
   <http://localhost:9000/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
   manage Authentik (<http://localhost:9000/if/admin/>), not as an everyday account.
 
-If you cloned without `--recurse-submodules`, the folders `database/` and `db-backend/` are empty:
-run `git submodule update --init` (without a GitHub SSH key:
-`git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init`).
+If you cloned without `--recurse-submodules`, the folder `database/` is empty:
+run `git submodule update --init`.
 
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.

@@ -89,9 +89,9 @@ chmod 600 .env
 echo "Created .env with new random secrets."
 echo "Optional: add USDA_API_KEY and TELEGRAM_BOT_TOKEN to .env."
 
-if [ ! -f database/init/init_tables.sql ] || [ ! -f db-backend/Dockerfile ]; then
+if [ ! -f database/init/init_tables.sql ]; then
     echo
-    echo "Warning: the git submodules are missing (database/, db-backend/). Run:"
+    echo "Warning: the git submodule database/ is missing. Run:"
     echo "  git submodule update --init"
 fi
 
