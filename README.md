@@ -37,16 +37,20 @@ for both platforms, pull it once with
 
 ## Quick start
 
-Requirements: Git, Docker with Docker Compose, `openssl`.
+Requirements: Git, Docker with Docker Compose, and Make.
 
 ```
 git clone --recurse-submodules -b dev https://github.com/SDEgrocerylistmanager/grocery-deploy.git
 cd grocery-deploy
-./tools/setup_env.sh        # creates .env with random secrets
-./tools/create_tls_certificates.sh
+make init                    # Docker creates .env and TLS files, then copies them here
 docker compose up -d
 docker compose ps           # wait until the containers are "healthy"
 ```
+
+`make init` only requires Docker (and Make). It runs `Dockerfile.init` in a temporary
+container, so secret and certificate generation behaves the same with Docker Desktop on
+Windows, Linux, Intel macOS, and Apple Silicon macOS. The existing `.env` and TLS files
+are replaced by newly generated files; run it only when reinitializing the deployment.
 
 Then open <https://app.localhost> and press **Log in**. The first browser visit requires trusting the local CA generated below.
 

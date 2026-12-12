@@ -1,0 +1,21 @@
+FROM debian:trixie
+
+# The image is intentionally architecture-neutral. Docker selects the native
+# Debian image for Linux, Windows/WSL, Intel macOS, or Apple Silicon.
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes bash openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash initiator
+
+WORKDIR /app
+COPY --chown=initiator:initiator .env.example /app/.env.example
+COPY --chown=initiator:initiator tools/ /app/tools/
+RUN mkdir -p /app/nginx/certs \
+    && chown -R initiator:initiator /app \
+    && chmod +x /app/tools/*.sh
+
+USER initiator
+
+# Generation happens when the temporary container is run, rather than while
+# the image is built. This guarantees fresh secrets on every `make init`.
+CMD ["/bin/bash", "-c", "/app/tools/setup_env.sh && /app/tools/create_tls_certificates.sh"]
