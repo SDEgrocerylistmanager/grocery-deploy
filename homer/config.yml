@@ -42,12 +42,12 @@ services:
       - name: grocery-orchestrator
         subtitle: Frontend entry point
         icon: fas fa-project-diagram
-        url: https://orchestrator.grolim-server
+        url: https://orchestrator.grolim-server/health
         target: _blank
       - name: grocery-sso-service
         subtitle: Login and token validation
         icon: fas fa-user-lock
-        url: https://sso.grolim-server
+        url: https://sso.grolim-server/health
         target: _blank
       - name: db-backend
         subtitle: REST API and Swagger UI
