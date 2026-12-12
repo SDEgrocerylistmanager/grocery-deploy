@@ -15,16 +15,13 @@ services:
       timeout: 3s
       retries: 10
 
-  # Authentik web server (login and API) on http://localhost:9000
+  # Authentik web server. nginx exposes it as https://auth.grolim-server.
   authentik-server:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2025.10.0}
     container_name: authentik-server
     command: server
     env_file:
       - .env
-    ports:
-      - "9000:9000"
-      - "9443:9443"
     volumes:
       # Blueprints with the OIDC configuration, applied at startup
       - ./authentik/blueprints:/blueprints/custom:ro
@@ -50,8 +47,6 @@ services:
     container_name: grocery-sso-service
     env_file:
       - .env
-    ports:
-      - "8002:8002"
     depends_on:
       authentik-server:
         condition: service_healthy
@@ -69,8 +64,6 @@ services:
     container_name: db-backend
     env_file:
       - .env
-    ports:
-      - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,33 +83,29 @@ services:
     container_name: grocery-orchestrator
     env_file:
       - .env
-    ports:
-      - "8004:8004"
     depends_on:
       - grocery-sso-service
       - db-backend
       - grocery-categorizer
       - grocery-telegram-adapter
 
-  # Web UI on http://localhost:8000 (static files served by nginx).
+  # Web UI, exposed by nginx as https://app.grolim-server.
   # No env_file: it needs no secret, and its URLs are the ones the BROWSER uses,
   # while SSO_URL in .env is the internal address used by the orchestrator.
   grocery-frontend:
     image: ghcr.io/sdegrocerylistmanager/grocery-frontend:latest
     container_name: grocery-frontend
     environment:
-      ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-http://localhost:8004}
-      SSO_URL: ${PUBLIC_SSO_URL:-http://localhost:8002}
+      ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-https://orchestrator.grolim-server}
+      SSO_URL: ${PUBLIC_SSO_URL:-https://sso.grolim-server}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
-    ports:
-      - "8000:8000"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5
 
-  # Container management UI on http://localhost:9444
+  # Container management UI, exposed by nginx as https://portainer.grolim-server.
   portainer:
     image: portainer/portainer-ce:latest
     container_name: portainer
@@ -125,8 +114,6 @@ services:
       - portainerdata:/data
       # Read-only access to the Docker daemon for managing containers
       - /var/run/docker.sock:/var/run/docker.sock
-    ports:
-      - "9444:9000"
     restart: unless-stopped
 
   homer:
@@ -134,8 +121,6 @@ services:
     container_name: homer
     volumes:
       - ./homer:/www/assets:ro
-    ports:
-      - 6767:8080
     user: 1000:1000 # default
     environment:
       - INIT_ASSETS=1 # default, requires the config directory to be writable for the container user (see user option)
@@ -147,6 +132,20 @@ services:
     env_file:
       - .env
     restart: on-failure:10
+
+  https-proxy:
+    image: nginx:latest
+    container_name: https-proxy
+    env_file:
+      - .env
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    ports:
+      - "80:80"
+      - "443:443"
 
 volumes:
   pgdata:

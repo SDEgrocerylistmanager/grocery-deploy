@@ -13,7 +13,7 @@ services:
       - name: authentik-initial-setup
         subtitle: Create the initial Authentik administrator
         icon: fas fa-user-plus
-        url: http://localhost:9000/if/flow/initial-setup/
+        url: https://auth.grolim-server/if/flow/initial-setup/
         target: _blank
       - name: healthchecks.io
         subtitle: Create a healthcheck and obtain its UUID
@@ -37,22 +37,22 @@ services:
       - name: grocery-frontend
         subtitle: Web UI
         icon: fas fa-desktop
-        url: http://localhost:8000
+        url: https://app.grolim-server
         target: _blank
       - name: grocery-orchestrator
         subtitle: Frontend entry point
         icon: fas fa-project-diagram
-        url: http://localhost:8004
+        url: https://orchestrator.grolim-server
         target: _blank
       - name: grocery-sso-service
         subtitle: Login and token validation
         icon: fas fa-user-lock
-        url: http://localhost:8002
+        url: https://sso.grolim-server
         target: _blank
       - name: db-backend
         subtitle: REST API and Swagger UI
         icon: fas fa-database
-        url: http://localhost:8080/api/docs
+        url: https://api.grolim-server/api/docs
         target: _blank
       - name: grocery-categorizer
         subtitle: Internal item categorization service
@@ -69,7 +69,7 @@ services:
       - name: authentik-server
         subtitle: SSO provider and administration
         icon: fas fa-id-card
-        url: http://localhost:9000
+        url: https://auth.grolim-server
         target: _blank
       - name: authentik-worker
         subtitle: Background tasks and blueprints
@@ -82,10 +82,10 @@ services:
       - name: portainer
         subtitle: Docker container management UI
         icon: fas fa-dharmachakra
-        url: http://localhost:9444
+        url: https://portainer.grolim-server
         target: _blank
       - name: homer
         subtitle: This dashboard
         icon: fas fa-home
-        url: http://localhost:6767
+        url: https://grolim-server
         target: _blank

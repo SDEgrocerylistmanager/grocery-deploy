@@ -1,12 +1,4 @@
 #!/bin/sh
-# Creates .env from .env.example and fills every secret with a random value.
-#
-#   ./tools/setup_env.sh           create .env (refuses if it already exists)
-#   ./tools/setup_env.sh --force   overwrite an existing .env
-#
-# Overwriting .env on a stack that already ran is dangerous: the database keeps
-# its old password and Authentik its old secret key. In that case also run
-# "docker compose down -v" (it deletes all data, including the Authentik admin).
 
 set -eu
 
