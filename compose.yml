@@ -15,6 +15,31 @@ services:
       timeout: 3s
       retries: 10
 
+  # Local language model server used by grocery-categorizer.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    volumes:
+      - ollamadata:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Pull the configured model before the categorizer starts. The model is kept
+  # in ollamadata, so it is downloaded only once per Docker volume.
+  ollama-model:
+    image: ollama/ollama:latest
+    container_name: ollama-model
+    env_file:
+      - .env
+    command: ["pull", "${OLLAMA_MODEL}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
   # Authentik web server (login and API) on http://localhost:9000
   authentik-server:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2025.10.0}
@@ -63,9 +88,6 @@ services:
     container_name: grocery-categorizer
     env_file:
       - .env
-    # Optional Ollama on the host (OLLAMA_URL). Docker Desktop has this name already, Linux does not
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 
   db-backend:
     image: ghcr.io/sdegrocerylistmanager/db-backend:latest
@@ -155,4 +177,5 @@ services:
 
 volumes:
   pgdata:
+  ollamadata:
   portainerdata:

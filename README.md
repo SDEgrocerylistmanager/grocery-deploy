@@ -21,6 +21,7 @@
 | `grocery-sso-service` | `ghcr.io/sdegrocerylistmanager/grocery-sso-service` | 8002 | OIDC login with Authentik and JWT validation |
 | `db-backend` | `ghcr.io/sdegrocerylistmanager/db-backend` | 8080 | REST API over the application database |
 | `grocery-categorizer` | `ghcr.io/sdegrocerylistmanager/grocery-categorizer` | - | Assigns items to supermarket departments (internal, port 8003 only inside Docker) |
+| `ollama` | `ollama/ollama` | - | Local language model server for the categorizer (internal, port 11434 only inside Docker) |
 | `grocery-telegram-adapter` | `ghcr.io/sdegrocerylistmanager/grocery-telegram-adapter` | - | Sends messages with the Telegram bot (internal, port 8005 only inside Docker, no authentication) |
 | `grocery-orchestrator` | `ghcr.io/sdegrocerylistmanager/grocery-orchestrator` | 8004 | Entry point of the frontend: composes SSO, backend, categorizer and Telegram adapter |
 | `grocery-frontend` | `ghcr.io/sdegrocerylistmanager/grocery-frontend` | 8000 | Web UI: open <http://localhost:8000> and log in |
@@ -55,12 +56,10 @@ Then open <http://localhost:8000> and press **Log in**:
 If you cloned without `--recurse-submodules`, the folder `database/` is empty:
 run `git submodule update --init`.
 
-**Optional, local language model:** with [Ollama](https://ollama.com/download) installed and
-running, `./tools/setup_env.sh --ollama` downloads a small model (about 2 GB) and enables it in
-`.env`, also when `.env` already exists (nothing else is changed). The categorizer then asks it
-about the items that USDA and its keyword rules do not know. Without it those items go to `Other`.
-On Linux, Ollama must also listen on an address the containers can reach (`OLLAMA_HOST=0.0.0.0`;
-keep port 11434 closed to the outside).
+**Local language model:** Compose starts Ollama and downloads the model named by `OLLAMA_MODEL`
+on the first run. The model is stored in the `ollamadata` volume. The categorizer asks it about
+items that USDA and its keyword rules do not know; without a usable model those items go to
+`Other`.
 
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.
@@ -79,7 +78,7 @@ discovery document below answers `404`.
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
-| `OLLAMA_URL`, `OLLAMA_MODEL` | Optional, categorizer: local language model (empty URL = not used), set by `setup_env.sh --ollama` |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | Categorizer's Ollama endpoint and model; Compose defaults to `http://ollama:11434` and `tinyllama:1.1b` |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
 | `FRONTEND_URL` | SSO service: where the browser goes after login, `http://localhost:8000/` (the frontend) |
 | `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: orchestrator and SSO service as the **browser** reaches them (defaults `http://localhost:8004`, `http://localhost:8002`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
@@ -138,7 +137,7 @@ run `docker compose down -v` to recreate it.
 - The `change-me` values in `.env.example` are placeholders: `./tools/setup_env.sh` replaces all of
   them. `./tools/gen_auth_secrets.sh` only prints two new Authentik secrets, for whoever edits `.env` by hand.
 - Ports 5432, 9000 and 9443 are published on the host for development. Internal services
-  (categorizer, adapters) will not be exposed.
+  (Ollama, categorizer, adapters) will not be exposed.
 
 ## Authors
 - Palmieri Filippo @FilizZPalm
