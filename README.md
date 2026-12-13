@@ -37,7 +37,8 @@ for both platforms, pull it once with
 
 ## Quick start
 
-Requirements: Git, Docker with Docker Compose, and Make.
+Requirements: Git, Docker with Docker Compose, and Make. On Windows, the Makefile uses
+PowerShell for host filesystem operations; PowerShell is included with current Windows versions.
 
 ```
 git clone --recurse-submodules -b dev https://github.com/SDEgrocerylistmanager/grocery-deploy.git
