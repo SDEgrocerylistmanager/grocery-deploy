@@ -52,14 +52,14 @@ container, so secret and certificate generation behaves the same with Docker Des
 Windows, Linux, Intel macOS, and Apple Silicon macOS. The existing `.env` and TLS files
 are replaced by newly generated files; run it only when reinitializing the deployment.
 
-Then open <https://app.localhost> and press **Log in**. The first browser visit requires trusting the local CA generated below.
+Then open <https://localhost/grolim/> and press **Log in**. The first browser visit requires trusting the local CA generated below.
 
 - **users** press **Sign up** on the login page and create their own account (username, name,
   email, password of any length). They are ordinary users, with no access to the
   Authentik admin interface;
 - **the administrator** creates the user `akadmin` once, at
-  <http://localhost:9000/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
-  manage Authentik (<http://localhost:9000/if/admin/>), not as an everyday account.
+  <https://localhost/auth/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
+  manage Authentik (<https://localhost/auth/if/admin/>), not as an everyday account.
 
 If you cloned without `--recurse-submodules`, the folders `database/` and `db-backend/` are empty:
 run `git submodule update --init` (without a GitHub SSH key:
@@ -70,18 +70,18 @@ run `docker compose down -v` too: the database keeps the password it was created
 
 ## HTTPS reverse proxy
 
-The nginx container is the only published web entrypoint. Port 80 serves Homer; all other web
-services are available through TLS 1.3 on port 443:
+The nginx container is the only published web entrypoint. Port 80 serves Homer; HTTPS uses one
+origin with path-based routing:
 
 | Service | URL |
 |---|---|
-| Homer | `https://grolim-server` or `https://homer.localhost` |
-| Frontend | `https://app.grolim-server` or `https://app.localhost` |
-| Orchestrator | `https://orchestrator.grolim-server` or `https://orchestrator.localhost` |
-| SSO | `https://sso.grolim-server` or `https://sso.localhost` |
-| API | `https://api.grolim-server` or `https://api.localhost` |
-| Authentik | `https://auth.grolim-server` or `https://auth.localhost` |
-| Portainer | `https://portainer.grolim-server` or `https://portainer.localhost` |
+| Homer | `http://localhost/` or `https://localhost/` |
+| Frontend | `https://localhost/grolim/` |
+| Orchestrator | `https://localhost/orchestrator/` |
+| SSO | `https://localhost/sso/` |
+| API | `https://localhost/api/docs` |
+| Authentik | `https://localhost/auth/` |
+| Portainer | `https://localhost/portainer/` |
 
 Generate the local CA and server certificates before starting Compose:
 
@@ -92,9 +92,8 @@ docker compose up -d
 
 The script enables the hybrid `X25519MLKEM768` post-quantum key exchange when the nginx image
 uses OpenSSL 3.5 or newer, and also creates an ML-DSA-65 server certificate. Install
-`nginx/certs/ca.crt` in the client trust store. The `.localhost` names resolve locally; for
-`grolim-server` names outside the machine, create DNS records (a wildcard record is convenient)
-or add the names to the client’s hosts file, all pointing to the server IP.
+`nginx/certs/ca.crt` in the client trust store. Path-based routing avoids service-specific DNS
+records; clients only need to resolve the one host used for the deployment.
 
 The PostgreSQL port remains `5432` for non-HTTP database access. The application web ports are
 not published on the host; nginx reaches them over the Compose network.
@@ -114,22 +113,22 @@ discovery document below answers `404`.
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
-| `FRONTEND_URL` | SSO service: where the browser goes after login, `https://app.grolim-server/` (the frontend) |
-| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: orchestrator and SSO service as the **browser** reaches them (defaults to their `https://*.grolim-server` hostnames). They are separate from `SSO_URL`, the internal address used by the orchestrator |
+| `FRONTEND_URL` | SSO service: where the browser goes after login, `https://grolim-server/grolim/` (the frontend) |
+| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: browser-facing paths (defaults to `https://grolim-server/orchestrator` and `https://grolim-server/sso`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
 | `TELEGRAM_BOT_USERNAME` | Optional, frontend: username of the bot, adds an *Open the bot* link to the Telegram pop-up |
 
 `.env` is ignored by git: never commit it. Compose refuses to start if a required secret is missing.
 
 ## Authentik (SSO)
 
-1. Open <https://auth.localhost/if/flow/initial-setup/> and create the admin user (`akadmin`).
+1. Open <https://localhost/auth/if/flow/initial-setup/> and create the admin user (`akadmin`).
    This is done once per database and is stored only in the local Authentik database.
 2. Nothing else to click: at startup Authentik applies the blueprint
    `authentik/blueprints/grocery-oidc.yaml`, which creates:
    - the OAuth2/OIDC provider `grocery-sso-provider` (client id `grocery-sso`, confidential client,
      scopes `openid profile email`, RS256 signatures);
    - the application `Grocery List Manager` (slug `grocery`);
-   - the only allowed redirect URI: `https://sso.grolim-server/auth/callback`.
+   - the only allowed redirect URI: `https://grolim-server/sso/auth/callback`.
 
    It also applies `authentik/blueprints/grocery-enrollment.yaml`, which adds **Sign up** to the
    login page: the flow `grocery-enrollment` asks for username, name, email and password (any
@@ -138,20 +137,20 @@ discovery document below answers `404`.
 3. Check that it works: the discovery document must answer.
 
 ```
-curl --cacert nginx/certs/ca.crt https://auth.localhost/application/o/grocery/.well-known/openid-configuration
+curl --cacert nginx/certs/ca.crt https://localhost/auth/application/o/grocery/.well-known/openid-configuration
 ```
 
 Useful addresses for the services that use it:
 
 | Purpose | URL |
 |---|---|
-| Issuer (the `iss` claim of the tokens) | `http://authentik-server:9000/application/o/grocery/` |
-| Authorization (opened by the browser) | `https://auth.grolim-server/application/o/authorize/` |
-| Token (called by services) | `http://authentik-server:9000/application/o/token/` |
-| Public keys (JWKS) | `http://authentik-server:9000/application/o/grocery/jwks/` |
+| Issuer (the `iss` claim of the tokens) | `http://authentik-server:9000/auth/application/o/grocery/` |
+| Authorization (opened by the browser) | `https://grolim-server/auth/application/o/authorize/` |
+| Token (called by services) | `http://authentik-server:9000/auth/application/o/token/` |
+| Public keys (JWKS) | `http://authentik-server:9000/auth/application/o/grocery/jwks/` |
 
-Inside the Compose network services reach Authentik as `http://authentik-server:9000`, while the
-browser and the `iss` claim use `localhost:9000`. See the README of `grocery-sso-service` for how
+Inside the Compose network services reach Authentik as `http://authentik-server:9000/auth/`, while the
+browser reaches it through `https://grolim-server/auth/`. See the README of `grocery-sso-service` for how
 this is handled.
 
 ## Common operations

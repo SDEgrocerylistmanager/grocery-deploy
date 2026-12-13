@@ -48,20 +48,6 @@ subjectAltName = @alt_names
 [ alt_names ]
 DNS.1 = ${base_hostname}
 DNS.2 = localhost
-DNS.3 = homer.${base_hostname}
-DNS.4 = homer.localhost
-DNS.5 = app.${base_hostname}
-DNS.6 = app.localhost
-DNS.7 = orchestrator.${base_hostname}
-DNS.8 = orchestrator.localhost
-DNS.9 = sso.${base_hostname}
-DNS.10 = sso.localhost
-DNS.11 = api.${base_hostname}
-DNS.12 = api.localhost
-DNS.13 = auth.${base_hostname}
-DNS.14 = auth.localhost
-DNS.15 = portainer.${base_hostname}
-DNS.16 = portainer.localhost
 IP.1 = 127.0.0.1
 IP.2 = ::1
 EOF
@@ -103,4 +89,4 @@ chmod 644 "$output_dir"/*.crt
 printf '\nCreated certificates in %s\n' "$output_dir"
 printf 'CA certificate: %s/ca.crt\n' "$output_dir"
 printf 'Install ca.crt in the clients trust store before using the HTTPS URLs.\n'
-printf 'Hostnames include %s and its service subdomains, plus *.localhost aliases.\n' "$base_hostname"
+printf 'Hostnames include %s and localhost.\n' "$base_hostname"

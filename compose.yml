@@ -15,13 +15,15 @@ services:
       timeout: 3s
       retries: 10
 
-  # Authentik web server. nginx exposes it as https://auth.grolim-server.
+  # Authentik web server. nginx exposes it as https://grolim-server/auth/.
   authentik-server:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2025.10.0}
     container_name: authentik-server
     command: server
     env_file:
       - .env
+    environment:
+      AUTHENTIK_WEB__PATH: /auth/
     volumes:
       # Blueprints with the OIDC configuration, applied at startup
       - ./authentik/blueprints:/blueprints/custom:ro
@@ -89,15 +91,15 @@ services:
       - grocery-categorizer
       - grocery-telegram-adapter
 
-  # Web UI, exposed by nginx as https://app.grolim-server.
+  # Web UI, exposed by nginx at https://grolim-server/grolim/.
   # No env_file: it needs no secret, and its URLs are the ones the BROWSER uses,
   # while SSO_URL in .env is the internal address used by the orchestrator.
   grocery-frontend:
     image: ghcr.io/sdegrocerylistmanager/grocery-frontend:latest
     container_name: grocery-frontend
     environment:
-      ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-https://orchestrator.grolim-server}
-      SSO_URL: ${PUBLIC_SSO_URL:-https://sso.grolim-server}
+      ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-https://grolim-server/orchestrator}
+      SSO_URL: ${PUBLIC_SSO_URL:-https://grolim-server/sso}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health || exit 1"]
@@ -105,7 +107,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # Container management UI, exposed by nginx as https://portainer.grolim-server.
+  # Container management UI, exposed by nginx at https://grolim-server/portainer/.
   portainer:
     image: portainer/portainer-ce:latest
     container_name: portainer
@@ -114,6 +116,7 @@ services:
       - portainerdata:/data
       # Read-only access to the Docker daemon for managing containers
       - /var/run/docker.sock:/var/run/docker.sock
+    command: --base-url /portainer
     restart: unless-stopped
 
   homer:
@@ -144,8 +147,9 @@ services:
       - ./nginx/snippets:/etc/nginx/snippets:ro
       - ./nginx/certs:/etc/nginx/certs:ro
     ports:
-      - "80:80"
-      - "443:443"
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    restart: unless-stopped
 
 volumes:
   pgdata:
