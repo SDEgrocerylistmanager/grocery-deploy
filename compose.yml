@@ -60,6 +60,9 @@ services:
     container_name: grocery-categorizer
     env_file:
       - .env
+    # Optional Ollama on the host (OLLAMA_URL). Docker Desktop has this name already, Linux does not
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   db-backend:
     image: ghcr.io/sdegrocerylistmanager/db-backend:latest
@@ -131,6 +134,8 @@ services:
 
   healthcheck:
     image: ghcr.io/radix54/healthcheck-myserver
+    # Published for amd64 only: on Apple Silicon it runs under emulation
+    platform: linux/amd64
     container_name: healthchecker
     env_file:
       - .env

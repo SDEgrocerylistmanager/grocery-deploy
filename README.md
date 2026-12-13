@@ -4,7 +4,7 @@
 
 | Path | Content |
 |---|---|
-| `docker-compose.yml` | The services started by `docker compose up` |
+| `compose.yml` | The services started by `docker compose up` |
 | `.env.example` | Template of the service configuration (copy it to `.env`) |
 | `database/init/01_schema.sql` | PostgreSQL schema, run automatically the first time the database starts |
 | `databasequeries_reference.sql` | Reference SQL for the backend developers (not run automatically) |
@@ -24,16 +24,12 @@
 | `grocery-telegram-adapter` | `ghcr.io/sdegrocerylistmanager/grocery-telegram-adapter` | - | Sends messages with the Telegram bot (internal, port 8005 only inside Docker, no authentication) |
 | `grocery-orchestrator` | `ghcr.io/sdegrocerylistmanager/grocery-orchestrator` | HTTPS via nginx | Entry point of the frontend: composes SSO, backend, categorizer and Telegram adapter |
 | `grocery-frontend` | `ghcr.io/sdegrocerylistmanager/grocery-frontend` | HTTPS via nginx | Web UI |
+| `healthcheck` | `ghcr.io/radix54/healthcheck-myserver` | - | Sends heartbeats to healthchecks.io (needs `HC_UUID`) |
+| `homer` | `b4bz/homer` | 6767 | Development tool: page with the links to all the services |
+| `portainer` | `portainer/portainer-ce` | 9444 | Development tool: state and logs of the containers |
 
-The remaining service (healthcheck adapter) is added to the compose file as their
-image gets published on `ghcr.io/sdegrocerylistmanager/<service>:latest`. Each service has its own
-repository with its own CI.
-
-**Apple Silicon:** the `db-backend` image is published for `linux/amd64` only, so
-`docker compose pull` fails with `no matching manifest for linux/arm64`. Until it is published
-for both platforms, pull it once with
-`docker pull --platform linux/amd64 ghcr.io/sdegrocerylistmanager/db-backend:latest`
-(it then runs under emulation).
+Each of our services has its own repository with its own CI, which publishes the image for
+`linux/amd64` and `linux/arm64` (Apple Silicon).
 
 ## Quick start
 
@@ -41,7 +37,7 @@ Requirements: Git, Docker with Docker Compose, and Make. On Windows, the Makefil
 PowerShell for host filesystem operations; PowerShell is included with current Windows versions.
 
 ```
-git clone --recurse-submodules -b dev https://github.com/SDEgrocerylistmanager/grocery-deploy.git
+git clone --recurse-submodules https://github.com/SDEgrocerylistmanager/grocery-deploy.git
 cd grocery-deploy
 make init                    # Docker creates .env and TLS files, then copies them here
 docker compose up -d
@@ -62,9 +58,15 @@ Then open <https://localhost/grolim/> and press **Log in**. The first browser vi
   <https://localhost/auth/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
   manage Authentik (<https://localhost/auth/if/admin/>), not as an everyday account.
 
-If you cloned without `--recurse-submodules`, the folders `database/` and `db-backend/` are empty:
-run `git submodule update --init` (without a GitHub SSH key:
-`git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init`).
+If you cloned without `--recurse-submodules`, the folder `database/` is empty:
+run `git submodule update --init`.
+
+**Optional, local language model:** with [Ollama](https://ollama.com/download) installed and
+running, `./tools/setup_env.sh --ollama` downloads a small model (about 2 GB) and enables it in
+`.env`, also when `.env` already exists (nothing else is changed). The categorizer then asks it
+about the items that USDA and its keyword rules do not know. Without it those items go to `Other`.
+On Linux, Ollama must also listen on an address the containers can reach (`OLLAMA_HOST=0.0.0.0`;
+keep port 11434 closed to the outside).
 
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.
@@ -113,6 +115,7 @@ discovery document below answers `404`.
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | Optional, categorizer: local language model (empty URL = not used), set by `setup_env.sh --ollama` |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
 | `FRONTEND_URL` | SSO service: where the browser goes after login, `https://grolim-server/grolim/` (the frontend) |
 | `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: browser-facing paths (defaults to `https://grolim-server/orchestrator` and `https://grolim-server/sso`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
