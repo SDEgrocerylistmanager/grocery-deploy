@@ -1,0 +1,20 @@
+# Optional AMD GPU acceleration on Linux.
+#
+# Ollama's generic image keeps this overlay usable on both amd64 and arm64;
+# /dev/kfd and /dev/dri are the host interfaces used by its Vulkan/AMD
+# backends. Activate this only on a Linux host exposing both devices:
+#   docker compose -f compose.yml -f compose.amd.yml up -d
+services:
+  ollama:
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    environment:
+      OLLAMA_VULKAN: "1"
+
+  ollama-model:
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    environment:
+      OLLAMA_VULKAN: "1"

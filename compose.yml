@@ -1,3 +1,31 @@
+x-ollama-environment: &ollama-environment
+  OLLAMA_HOST: 0.0.0.0:11434
+  OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+  OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+  OLLAMA_MAX_QUEUE: ${OLLAMA_MAX_QUEUE:-512}
+  OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+  OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-4096}
+  OLLAMA_FLASH_ATTENTION: ${OLLAMA_FLASH_ATTENTION:-1}
+  OLLAMA_KV_CACHE_TYPE: ${OLLAMA_KV_CACHE_TYPE:-q8_0}
+  OLLAMA_MAX_TRANSFER_STREAMS: ${OLLAMA_MAX_TRANSFER_STREAMS:-4}
+  # The official image includes the Vulkan backend. Ollama falls back to CPU
+  # when no compatible Vulkan device is visible.
+  OLLAMA_VULKAN: ${OLLAMA_VULKAN:-1}
+
+x-ollama-runtime: &ollama-runtime
+  image: ollama/ollama:latest
+  env_file:
+    - .env
+  environment: *ollama-environment
+  init: true
+  # Prefer Ollama when the host is under CPU pressure, without reserving or
+  # capping cores. This is supported by Docker Engine and Docker Desktop.
+  cpu_shares: ${OLLAMA_CPU_SHARES:-2048}
+  # Larger shared memory helps the inference runtime on models with larger
+  # contexts and is harmless when the model uses less.
+  shm_size: ${OLLAMA_SHM_SIZE:-1gb}
+  stop_grace_period: 30s
+
 services:
   postgres:
     image: postgres:16
@@ -17,7 +45,7 @@ services:
 
   # Local language model server used by grocery-categorizer.
   ollama:
-    image: ollama/ollama:latest
+    <<: *ollama-runtime
     container_name: ollama
     volumes:
       - ollamadata:/root/.ollama
@@ -30,10 +58,13 @@ services:
   # Pull the configured model before the categorizer starts. The model is kept
   # in ollamadata, so it is downloaded only once per Docker volume.
   ollama-model:
-    image: ollama/ollama:latest
+    <<: *ollama-runtime
     container_name: ollama-model
-    env_file:
-      - .env
+    environment:
+      <<: *ollama-environment
+      # Pull through the long-running server so the model is stored in
+      # ollamadata and the one server remains the source of truth.
+      OLLAMA_HOST: http://ollama:11434
     command: ["pull", "${OLLAMA_MODEL}"]
     depends_on:
       ollama:

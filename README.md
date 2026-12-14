@@ -5,6 +5,7 @@
 | Path | Content |
 |---|---|
 | `compose.yml` | The services started by `docker compose up` |
+| `compose.nvidia.yml`, `compose.amd.yml`, `compose.vulkan.yml` | Optional GPU acceleration overlays; never loaded automatically |
 | `.env.example` | Template of the service configuration (copy it to `.env`) |
 | `database/init/01_schema.sql` | PostgreSQL schema, run automatically the first time the database starts |
 | `databasequeries_reference.sql` | Reference SQL for the backend developers (not run automatically) |
@@ -67,6 +68,41 @@ run `docker compose down -v` too: the database keeps the password it was created
 The first start takes about 30 seconds more: until Authentik has applied the blueprint, the
 discovery document below answers `404`.
 
+### Ollama CPU/GPU acceleration
+
+The normal command is intentionally CPU-safe and portable: Docker automatically uses the host
+CPU and selects the matching `ollama/ollama` image variant on `amd64` or `arm64`. Ollama's Vulkan
+backend and memory/concurrency settings are enabled in the base file, but no GPU device is
+reserved, so the stack does not fail on a machine without a GPU.
+
+For an NVIDIA GPU on native Linux or Docker Desktop for Windows using the WSL2 backend, install
+the NVIDIA Container Toolkit/driver support and opt in to the strict GPU reservation:
+
+```
+docker compose -f compose.yml -f compose.nvidia.yml up -d
+```
+
+For NVIDIA Jetson ARM64, also set `JETSON_JETPACK=5` or `JETSON_JETPACK=6` in `.env` before
+starting the overlay.
+
+For an AMD GPU on Linux with `/dev/kfd` and `/dev/dri`, use the AMD overlay:
+
+```
+docker compose -f compose.yml -f compose.amd.yml up -d
+```
+
+For an Intel GPU on Linux with a `/dev/dri` render device, use the Vulkan overlay:
+
+```
+docker compose -f compose.yml -f compose.vulkan.yml up -d
+```
+
+Do not include either overlay when its device is unavailable: Docker treats GPU/device
+reservations as requirements and will refuse to create the service. The plain command above is
+the fallback for CPU-only hosts, Docker Desktop/macOS, unsupported Windows GPU configurations,
+and hosts where GPU setup is unavailable. Docker Desktop does not pass a Mac Metal GPU through
+to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
+
 ### Configuration (`.env`)
 
 | Variable | Meaning |
@@ -78,7 +114,10 @@ discovery document below answers `404`.
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
-| `OLLAMA_URL`, `OLLAMA_MODEL` | Categorizer's Ollama endpoint and model; Compose defaults to `http://ollama:11434` and `tinyllama:1.1b` |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | Categorizer's Ollama endpoint and model; Compose defaults to `http://ollama:11434` and `llama3.2:3b` |
+| `OLLAMA_KEEP_ALIVE`, `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_NUM_PARALLEL`, `OLLAMA_CONTEXT_LENGTH` | Optional Ollama performance/memory tuning; Compose defaults are `30m`, `1`, `1` and `4096` |
+| `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_MAX_TRANSFER_STREAMS` | Optional Ollama acceleration/tuning; defaults are Flash Attention enabled, `q8_0` KV cache and 4 transfer streams |
+| `OLLAMA_CPU_SHARES`, `OLLAMA_SHM_SIZE` | Optional container CPU priority and shared-memory settings; defaults are `2048` and `1gb` |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
 | `FRONTEND_URL` | SSO service: where the browser goes after login, `http://localhost:8000/` (the frontend) |
 | `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: orchestrator and SSO service as the **browser** reaches them (defaults `http://localhost:8004`, `http://localhost:8002`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
