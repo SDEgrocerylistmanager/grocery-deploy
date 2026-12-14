@@ -57,9 +57,10 @@ services:
       timeout: 3s
       retries: 20
 
-  # Pull the configured model, then load it into memory, so that the first
-  # Categorize does not wait for the loading. The model is kept in ollamadata,
-  # so it is downloaded only once per Docker volume.
+  # Pull the configured model. The model is kept in ollamadata, so it is
+  # downloaded only once per Docker volume. The categorizer loads it into memory
+  # at startup, with its own options (OLLAMA_NUM_THREAD): loading it here too
+  # would load it twice.
   ollama-model:
     <<: *ollama-runtime
     container_name: ollama-model
@@ -68,10 +69,7 @@ services:
       # Pull through the long-running server so the model is stored in
       # ollamadata and the one server remains the source of truth.
       OLLAMA_HOST: http://ollama:11434
-    # An empty prompt only loads the model; OLLAMA_KEEP_ALIVE keeps it loaded
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - ollama pull "${OLLAMA_MODEL:-llama3.2:3b}" && ollama run "${OLLAMA_MODEL:-llama3.2:3b}" "" </dev/null
+    command: ["pull", "${OLLAMA_MODEL:-llama3.2:3b}"]
     depends_on:
       ollama:
         condition: service_healthy
