@@ -3,7 +3,6 @@
 #
 #   ./tools/setup_env.sh           create .env (refuses if it already exists)
 #   ./tools/setup_env.sh --force   overwrite an existing .env
-#                                  enable it; if .env exists, change only that
 #
 # Overwriting .env on a stack that already ran is dangerous: the database keeps
 # its old password and Authentik its old secret key. In that case also run
@@ -17,7 +16,7 @@ FORCE=0
 for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
-        -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg (use --force or --help)" >&2; exit 2 ;;
     esac
 done

@@ -60,7 +60,9 @@ run `git submodule update --init`.
 **Local language model:** Compose starts Ollama and downloads the model named by `OLLAMA_MODEL`
 on the first run. The model is stored in the `ollamadata` volume. The categorizer asks it about
 items that USDA and its keyword rules do not know; without a usable model those items go to
-`Other`.
+`Other`. After the download, `ollama-model` loads the model into memory and it stays there
+(`OLLAMA_KEEP_ALIVE=-1`), so the first *Categorize* does not wait for it. It takes about 3 GB of
+RAM: give Docker Desktop at least 6 GB (Settings → Resources).
 
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.
@@ -115,7 +117,8 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Categorizer's Ollama endpoint and model; Compose defaults to `http://ollama:11434` and `llama3.2:3b` |
-| `OLLAMA_KEEP_ALIVE`, `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_NUM_PARALLEL`, `OLLAMA_CONTEXT_LENGTH` | Optional Ollama performance/memory tuning; Compose defaults are `30m`, `1`, `1` and `4096` |
+| `OLLAMA_KEEP_ALIVE`, `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_NUM_PARALLEL`, `OLLAMA_CONTEXT_LENGTH` | Optional Ollama performance/memory tuning; Compose defaults are `-1` (never unload), `1`, `1` and `4096` |
+| `OLLAMA_TIMEOUT`, `CATEGORIZER_TIMEOUT_MS` | Optional: seconds the categorizer waits for the model (default `60`) and milliseconds the orchestrator waits for the categorizer (default `90000`, keep it longer) |
 | `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_MAX_TRANSFER_STREAMS` | Optional Ollama acceleration/tuning; defaults are Flash Attention enabled, `q8_0` KV cache and 4 transfer streams |
 | `OLLAMA_CPU_SHARES`, `OLLAMA_SHM_SIZE` | Optional container CPU priority and shared-memory settings; defaults are `2048` and `1gb` |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
