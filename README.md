@@ -7,8 +7,11 @@
 | `compose.yml` | The services started by `docker compose up` |
 | `compose.nvidia.yml`, `compose.amd.yml`, `compose.vulkan.yml` | Optional GPU acceleration overlays; never loaded automatically |
 | `.env.example` | Template of the service configuration (copy it to `.env`) |
-| `database/init/01_schema.sql` | PostgreSQL schema, run automatically the first time the database starts |
-| `databasequeries_reference.sql` | Reference SQL for the backend developers (not run automatically) |
+| `database/` | Submodule with the `database` repository: `database/init/` (schema and seed) runs automatically the first time PostgreSQL starts |
+| `tools/setup_env.sh` | Creates `.env` from `.env.example` with random secrets |
+| `tools/gen_auth_secrets.sh` | Prints new Authentik secrets, for editing `.env` by hand |
+| `homer/config.yml` | Links shown by the Homer dashboard |
+| `Makefile` | `make init` enables the commit message hook |
 | `authentik/blueprints/grocery-oidc.yaml` | Authentik blueprint: creates the OIDC provider and application |
 | `authentik/blueprints/grocery-enrollment.yaml` | Authentik blueprint: the *Sign up* flow, so users create their own account |
 
@@ -124,6 +127,7 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 | `OLLAMA_NUM_THREAD` | Optional, categorizer: CPU threads for the model (empty = all the cores Docker sees). On Apple Silicon use the number of performance cores, e.g. `4` on an M1/M2 |
 | `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_MAX_TRANSFER_STREAMS` | Optional Ollama acceleration/tuning; defaults are Flash Attention enabled, `q8_0` KV cache and 4 transfer streams |
 | `OLLAMA_CPU_SHARES`, `OLLAMA_SHM_SIZE` | Optional container CPU priority and shared-memory settings; defaults are `2048` and `1gb` |
+| `HC_UUID`, `SLEEP_MINUTES`, `REQUEST_TIMEOUT` | Healthcheck: UUID of the healthchecks.io check, minutes between two pings (`30`) and timeout of each ping (`10`) |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
 | `FRONTEND_URL` | SSO service: where the browser goes after login, `http://localhost:8000/` (the frontend) |
 | `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: orchestrator and SSO service as the **browser** reaches them (defaults `http://localhost:8004`, `http://localhost:8002`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
