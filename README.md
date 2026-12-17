@@ -120,6 +120,7 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 | `AUTHENTIK_SECRET_KEY` | Secret used by Authentik to sign its own data. Generate it with `openssl rand -base64 60 \| tr -d "\n"` |
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
+| `OLLAMA_TAG` | Ollama image version (default `0.40.22`) |
 | `USDA_API_KEY` | Optional, categorizer: USDA FoodData Central key |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Categorizer's Ollama endpoint and model; Compose defaults to `http://ollama:11434` and `llama3.2:3b` |
 | `OLLAMA_KEEP_ALIVE`, `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_NUM_PARALLEL`, `OLLAMA_CONTEXT_LENGTH` | Optional Ollama performance/memory tuning; Compose defaults are `-1` (never unload), `1`, `1` and `4096` |
