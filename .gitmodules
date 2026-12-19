@@ -1,3 +1,21 @@
 [submodule "database"]
 	path = database
 	url = https://github.com/SDEgrocerylistmanager/database.git
+[submodule "db-backend"]
+	path = db-backend
+	url = git@github.com:SDEgrocerylistmanager/db-backend.git
+[submodule "grocery-sso-service"]
+	path = grocery-sso-service
+	url = https://github.com/SDEgrocerylistmanager/grocery-sso-service.git
+[submodule "grocery-categorizer"]
+	path = grocery-categorizer
+	url = https://github.com/SDEgrocerylistmanager/grocery-categorizer.git
+[submodule "grocery-telegram-adapter"]
+	path = grocery-telegram-adapter
+	url = https://github.com/SDEgrocerylistmanager/grocery-telegram-adapter.git
+[submodule "grocery-orchestrator"]
+	path = grocery-orchestrator
+	url = https://github.com/SDEgrocerylistmanager/grocery-orchestrator.git
+[submodule "grocery-frontend"]
+	path = grocery-frontend
+	url = https://github.com/SDEgrocerylistmanager/grocery-frontend.git
