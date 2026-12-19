@@ -28,7 +28,7 @@ entries:
       name: grocery-logout-back-to-frontend
     attrs:
       mode: static
-      target_static: !Env [FRONTEND_URL, "http://localhost:8000/"]
+      target_static: !Env [FRONTEND_URL, "https://grolim-server/grolim/"]
       keep_context: false
   - model: authentik_flows.flowstagebinding
     identifiers:
@@ -62,7 +62,7 @@ entries:
       # Only address Authentik may redirect the user to after login
       redirect_uris:
         - matching_mode: strict
-          url: http://localhost:8002/auth/callback
+          url: !Env [OIDC_REDIRECT_URI, "https://grolim-server/sso/auth/callback"]
       # Scopes the client is allowed to request
       property_mappings:
         - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
@@ -76,4 +76,4 @@ entries:
       name: Grocery List Manager
       provider: !KeyOf grocery-provider
       # URL opened by the application tile in Authentik: starts the login flow
-      meta_launch_url: http://localhost:8002/auth/login
+      meta_launch_url: !Env [SSO_PUBLIC_URL, "https://grolim-server/sso/auth/login"]

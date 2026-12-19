@@ -1,0 +1,17 @@
+FROM debian:trixie
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes bash openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash initiator
+
+WORKDIR /app
+COPY --chown=initiator:initiator .env.example /app/.env.example
+COPY --chown=initiator:initiator tools/ /app/tools/
+RUN mkdir -p /app/nginx/certs \
+    && chown -R initiator:initiator /app \
+    && chmod +x /app/tools/*.sh
+USER initiator
+# The certificate is issued for the PUBLIC_HOST written to .env, so the two always
+# match. PUBLIC_HOST comes from `docker run -e` (make init PUBLIC_HOST=...);
+# when it is empty, setup_env.sh uses the default from .env.example.
+CMD ["/bin/bash", "-c", "/app/tools/setup_env.sh && /app/tools/create_tls_certificates.sh \"$(grep -m1 '^PUBLIC_HOST=' /app/.env | cut -d= -f2-)\""]
