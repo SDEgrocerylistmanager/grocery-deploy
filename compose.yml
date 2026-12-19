@@ -109,6 +109,10 @@ services:
     container_name: grocery-sso-service
     env_file:
       - .env
+    environment:
+      # nginx serves it under /sso/: without this prefix the Swagger UI at
+      # /sso/docs looks for /openapi.json at the root of the site
+      UVICORN_ROOT_PATH: /sso
     depends_on:
       authentik-server:
         condition: service_healthy
@@ -160,6 +164,9 @@ services:
     container_name: grocery-orchestrator
     env_file:
       - .env
+    environment:
+      # Server used by the Swagger UI at /orchestrator/api/docs ("Try it out")
+      PUBLIC_ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-https://${PUBLIC_HOST:-grolim-server}/orchestrator/}
     depends_on:
       - grocery-sso-service
       - db-backend

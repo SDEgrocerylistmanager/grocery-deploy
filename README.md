@@ -41,32 +41,51 @@ Each of our services has its own repository with its own CI, which publishes the
 
 ## Quick start
 
-Requirements: Git, Docker with Docker Compose, and Make. On Windows, the Makefile uses
-PowerShell for host filesystem operations; PowerShell is included with current Windows versions.
+Requirements:
+
+- Git, Docker with Docker Compose, and Make. Windows does not include Make: install it first.
+  The Makefile also uses PowerShell there, which is included with current Windows versions;
+- at least 6 GB of RAM for Docker (Docker Desktop: Settings → Resources), for the language model;
+- ports 80, 443 and 5432 free on the host.
 
 ```
 git clone --recurse-submodules https://github.com/SDEgrocerylistmanager/grocery-deploy.git
 cd grocery-deploy
 make init                    # Docker creates .env and TLS files, then copies them here
                              # (another host name: make init PUBLIC_HOST=myhost)
+# optional: add your keys to .env now, see below
 docker compose up -d
 docker compose ps           # wait until the containers are "healthy"
 ```
 
 `make init` only requires Docker (and Make). It runs `Dockerfile.init` in a temporary
 container, so secret and certificate generation behaves the same with Docker Desktop on
-Windows, Linux, Intel macOS, and Apple Silicon macOS. The existing `.env` and TLS files
-are replaced by newly generated files; run it only when reinitializing the deployment.
+Windows, Linux, Intel macOS, and Apple Silicon macOS. Its warning about the missing `database/`
+submodule refers to that container: ignore it if your `database/` folder is not empty.
+
+**Run `make init` only once.** It replaces `.env` (so also your keys) and the TLS files. On a stack
+that already ran, the new database password does not match the existing database: run
+`docker compose down -v` too, which deletes all the data, and trust the new CA.
+
+**Optional keys**, to write in `.env` before `docker compose up -d` (if you add them later, run
+that command again). The app also works without them:
+
+| Variable | Where to get it | Without it |
+|---|---|---|
+| `USDA_API_KEY` | <https://fdc.nal.usda.gov/api-key-signup.html> | Items are sorted only by keyword rules and the language model |
+| `TELEGRAM_BOT_TOKEN` | [@BotFather](https://t.me/BotFather) on Telegram | Sharing on Telegram answers `503` |
+| `HC_UUID` | A check on <https://healthchecks.io/> | The `healthchecker` container stops with an error: this is expected |
 
 Before the first visit:
 
 1. **Make the host name resolve.** Every public URL uses `PUBLIC_HOST` from `.env`
    (default `grolim-server`). On each client, the name must point to the server: add it to DNS,
    or to the hosts file (`/etc/hosts`, `C:\Windows\System32\drivers\etc\hosts`), e.g.
-   `127.0.0.1 grolim-server` on the server itself. Use that name in the browser, not
+   `127.0.0.1 grolim-server` on the server itself. Editing that file needs administrator rights;
+   on macOS and Linux: `echo "127.0.0.1 grolim-server" | sudo tee -a /etc/hosts`. Use that name in the browser, not
    `localhost`: the login redirects and the page's security policy only accept `PUBLIC_HOST`.
-2. **Trust the local CA.** Import `nginx/certs/ca.crt` in the trust store of the browser or of
-   the operating system (see [HTTPS reverse proxy](#https-reverse-proxy)).
+2. **Trust the local CA**, or the browser shows a security warning: see
+   [Trust the local CA](#trust-the-local-ca).
 
 Then open <https://grolim-server/grolim/> and press **Log in**.
 
@@ -85,12 +104,45 @@ on the first run. The model is stored in the `ollamadata` volume. The categorize
 items that USDA and its keyword rules do not know; without a usable model those items go to
 `Other`. At startup the categorizer loads the model into memory and it stays there
 (`OLLAMA_KEEP_ALIVE=-1`), so the first *Categorize* does not wait for it. It takes about 3 GB of
-RAM: give Docker Desktop at least 6 GB (Settings → Resources). On Apple Silicon also set
+RAM. On Apple Silicon also set
 `OLLAMA_NUM_THREAD` to the number of performance cores (4 on an M1/M2): with the efficiency
 cores too the model is about 3 times slower.
 
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.
+
+### Trust the local CA
+
+The certificate is signed by a CA that `make init` creates on your machine, so browsers do not know
+it. Import `nginx/certs/ca.crt` on every device that opens the app, then restart the browser.
+From the `grocery-deploy` folder:
+
+**macOS** (Safari, Chrome, Edge):
+
+```
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain nginx/certs/ca.crt
+```
+
+**Windows** (Chrome, Edge), in a terminal opened as administrator:
+
+```
+certutil -addstore -f Root nginx\certs\ca.crt
+```
+
+**Linux** (Debian, Ubuntu), for `curl` and the other system tools:
+
+```
+sudo cp nginx/certs/ca.crt /usr/local/share/ca-certificates/grolim-ca.crt
+sudo update-ca-certificates
+```
+
+**Firefox, and Chrome on Linux**, can use their own list of CAs. If the warning is still there,
+import `ca.crt` in the certificate settings of the browser, under *Authorities*, and trust it to
+identify websites.
+
+Import only `ca.crt`, and never share `ca.key`: whoever has it can create certificates that your
+devices trust. When you no longer need the app, remove the CA (named `grolim-server local TLS CA`)
+from the trust store.
 
 ## HTTPS reverse proxy
 
@@ -112,20 +164,22 @@ TLS ends at nginx: inside the Compose network the services keep talking plain HT
 tells them the browser used HTTPS (`X-Forwarded-Proto`).
 
 `make init` generates the local CA and the server certificates for `PUBLIC_HOST`. To create them
-by hand (OpenSSL 3.5 or newer):
+by hand (OpenSSL 3.5 or newer, `--force` replaces the existing ones):
 
 ```
-./tools/create_tls_certificates.sh grolim-server
-docker compose up -d
+./tools/create_tls_certificates.sh grolim-server nginx/certs --force
+docker compose restart https-proxy      # nginx reads the certificates only when it starts
 ```
+
+The CA is new too: [trust it](#trust-the-local-ca) again.
 
 To change the host name later, run `make init PUBLIC_HOST=newname` (it also replaces `.env`, see
 above), or set `PUBLIC_HOST` in `.env` and run
-`./tools/create_tls_certificates.sh newname nginx/certs --force`, then `docker compose up -d`.
+`./tools/create_tls_certificates.sh newname nginx/certs --force`, then `docker compose up -d` and
+`docker compose restart https-proxy`.
 
 The script enables the hybrid `X25519MLKEM768` post-quantum key exchange when the nginx image
-uses OpenSSL 3.5 or newer, and also creates an ML-DSA-65 server certificate. Install
-`nginx/certs/ca.crt` in the client trust store. The certificate is valid for `PUBLIC_HOST`,
+uses OpenSSL 3.5 or newer, and also creates an ML-DSA-65 server certificate. The certificate is valid for `PUBLIC_HOST`,
 `localhost`, `127.0.0.1` and `::1`. Path-based routing avoids service-specific DNS
 records; clients only need to resolve the one host used for the deployment.
 
@@ -194,10 +248,12 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 | `PUBLIC_HOST` | Host name or IP address the browsers use (default `grolim-server`). The browser-facing URLs below are built from it as `https://${PUBLIC_HOST}/...`, and the TLS certificate is issued for it |
 | `OIDC_AUTHORIZE_URL`, `OIDC_END_SESSION_URL`, `OIDC_REDIRECT_URI`, `SSO_PUBLIC_URL` | SSO service and Authentik blueprint: browser-facing login and logout URLs, all under `https://${PUBLIC_HOST}/` |
 | `FRONTEND_URL` | SSO service: where the browser goes after login, `https://${PUBLIC_HOST}/grolim/` (the frontend) |
-| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: browser-facing paths (defaults to `https://${PUBLIC_HOST}/orchestrator/` and `https://${PUBLIC_HOST}/sso`). Keep the trailing `/` on the orchestrator URL: it is also the page's CSP `connect-src`. They are separate from `SSO_URL`, the internal address used by the orchestrator |
+| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend and orchestrator API docs: browser-facing paths (defaults to `https://${PUBLIC_HOST}/orchestrator/` and `https://${PUBLIC_HOST}/sso`). Keep the trailing `/` on the orchestrator URL: it is also the page's CSP `connect-src`. They are separate from `SSO_URL`, the internal address used by the orchestrator |
 | `TELEGRAM_BOT_USERNAME` | Optional, frontend: username of the bot, adds an *Open the bot* link to the Telegram pop-up |
 
-`.env` is ignored by git: never commit it. Compose refuses to start if a required secret is missing.
+`.env` is ignored by git: never commit it. Compose refuses to start only if the
+whole file is missing: it does not check the single values, so replace every `change-me`
+(`make init` does).
 
 ## Authentik (SSO)
 
@@ -247,8 +303,8 @@ run `docker compose down -v` to recreate it.
 
 ## Notes
 
-- The `change-me` values in `.env.example` are placeholders: `./tools/setup_env.sh` replaces all of
-  them.
+- The `change-me` values in `.env.example` are placeholders: `make init` (or `./tools/setup_env.sh`)
+  replaces all of them.
 - Only ports 80, 443 (nginx) and 5432 (PostgreSQL, for development) are published on the host.
   Internal services (Ollama, categorizer, adapters) are not exposed.
 
