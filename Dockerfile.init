@@ -11,4 +11,7 @@ RUN mkdir -p /app/nginx/certs \
     && chown -R initiator:initiator /app \
     && chmod +x /app/tools/*.sh
 USER initiator
-CMD ["/bin/bash", "-c", "/app/tools/setup_env.sh && /app/tools/create_tls_certificates.sh $(hostname)"]
+# The certificate is issued for the PUBLIC_HOST written to .env, so the two always
+# match. PUBLIC_HOST comes from `docker run -e` (make init PUBLIC_HOST=...);
+# when it is empty, setup_env.sh uses the default from .env.example.
+CMD ["/bin/bash", "-c", "/app/tools/setup_env.sh && /app/tools/create_tls_certificates.sh \"$(grep -m1 '^PUBLIC_HOST=' /app/.env | cut -d= -f2-)\""]

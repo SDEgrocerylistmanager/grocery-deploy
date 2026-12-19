@@ -23,6 +23,21 @@ if ! openssl list -public-key-algorithms 2>/dev/null | grep -q 'ML-DSA-65'; then
     exit 1
 fi
 
+# Prints the [ alt_names ] entries of the certificate, one per line, e.g.
+#   DNS.1 = grolim-server
+#   IP.1 = 127.0.0.1
+# $1 is the public host: a host name OR an IP address (PUBLIC_HOST in .env).
+# localhost, 127.0.0.1 and ::1 are always included, for use on the server itself.
+alt_names_for() {
+    local host="$1"
+    # TODO: an IP address in a DNS entry is ignored by browsers
+    # (NET::ERR_CERT_COMMON_NAME_INVALID): it must be an IP entry instead.
+    printf 'DNS.1 = %s\n' "$host"
+    printf 'DNS.2 = localhost\n'
+    printf 'IP.1 = 127.0.0.1\n'
+    printf 'IP.2 = ::1\n'
+}
+
 config_file="$(mktemp)"
 serial_file="${output_dir}/ca.srl"
 cleanup() {
@@ -46,10 +61,7 @@ extendedKeyUsage = serverAuth
 subjectAltName = @alt_names
 
 [ alt_names ]
-DNS.1 = ${base_hostname}
-DNS.2 = localhost
-IP.1 = 127.0.0.1
-IP.2 = ::1
+$(alt_names_for "$base_hostname")
 EOF
 
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
@@ -89,4 +101,4 @@ chmod 644 "$output_dir"/*.crt
 printf '\nCreated certificates in %s\n' "$output_dir"
 printf 'CA certificate: %s/ca.crt\n' "$output_dir"
 printf 'Install ca.crt in the clients trust store before using the HTTPS URLs.\n'
-printf 'Hostnames include %s and localhost.\n' "$base_hostname"
+printf 'Valid for %s, localhost, 127.0.0.1 and ::1.\n' "$base_hostname"

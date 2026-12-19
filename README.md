@@ -8,10 +8,12 @@
 | `compose.nvidia.yml`, `compose.amd.yml`, `compose.vulkan.yml` | Optional GPU acceleration overlays; never loaded automatically |
 | `.env.example` | Template of the service configuration (copy it to `.env`) |
 | `database/` | Submodule with the `database` repository: `database/init/` (schema and seed) runs automatically the first time PostgreSQL starts |
-| `tools/setup_env.sh` | Creates `.env` from `.env.example` with random secrets |
-| `tools/gen_auth_secrets.sh` | Prints new Authentik secrets, for editing `.env` by hand |
+| `tools/setup_env.sh` | Creates `.env` from `.env.example` with random secrets and the public host name |
+| `tools/create_tls_certificates.sh` | Creates the local CA and the server certificates used by nginx |
+| `Dockerfile.init` | Container that runs the two scripts above for `make init`, on any OS |
+| `nginx/` | HTTPS reverse proxy: configuration, and the generated certificates in `nginx/certs/` |
 | `homer/config.yml` | Links shown by the Homer dashboard |
-| `Makefile` | `make init` enables the commit message hook |
+| `Makefile` | `make init` creates `.env` and the certificates, and enables the commit message hook |
 | `authentik/blueprints/grocery-oidc.yaml` | Authentik blueprint: creates the OIDC provider and application |
 | `authentik/blueprints/grocery-enrollment.yaml` | Authentik blueprint: the *Sign up* flow, so users create their own account |
 
@@ -30,8 +32,9 @@
 | `grocery-orchestrator` | `ghcr.io/sdegrocerylistmanager/grocery-orchestrator` | HTTPS via nginx | Entry point of the frontend: composes SSO, backend, categorizer and Telegram adapter |
 | `grocery-frontend` | `ghcr.io/sdegrocerylistmanager/grocery-frontend` | HTTPS via nginx | Web UI |
 | `healthcheck` | `ghcr.io/radix54/healthcheck-myserver` | - | Sends heartbeats to healthchecks.io (needs `HC_UUID`) |
-| `homer` | `b4bz/homer` | 6767 | Development tool: page with the links to all the services |
-| `portainer` | `portainer/portainer-ce` | 9444 | Development tool: state and logs of the containers |
+| `homer` | `b4bz/homer` | HTTPS via nginx | Development tool: page with the links to all the services |
+| `portainer` | `portainer/portainer-ce` | HTTPS via nginx | Development tool: state and logs of the containers |
+| `https-proxy` | `nginx` | 443, 80 | The only web entry point: terminates TLS, routes by path; port 80 redirects to HTTPS |
 
 Each of our services has its own repository with its own CI, which publishes the image for
 `linux/amd64` and `linux/arm64` (Apple Silicon).
@@ -45,6 +48,7 @@ PowerShell for host filesystem operations; PowerShell is included with current W
 git clone --recurse-submodules https://github.com/SDEgrocerylistmanager/grocery-deploy.git
 cd grocery-deploy
 make init                    # Docker creates .env and TLS files, then copies them here
+                             # (another host name: make init PUBLIC_HOST=myhost)
 docker compose up -d
 docker compose ps           # wait until the containers are "healthy"
 ```
@@ -54,14 +58,24 @@ container, so secret and certificate generation behaves the same with Docker Des
 Windows, Linux, Intel macOS, and Apple Silicon macOS. The existing `.env` and TLS files
 are replaced by newly generated files; run it only when reinitializing the deployment.
 
-Then open <https://localhost/grolim/> and press **Log in**. The first browser visit requires trusting the local CA generated below.
+Before the first visit:
+
+1. **Make the host name resolve.** Every public URL uses `PUBLIC_HOST` from `.env`
+   (default `grolim-server`). On each client, the name must point to the server: add it to DNS,
+   or to the hosts file (`/etc/hosts`, `C:\Windows\System32\drivers\etc\hosts`), e.g.
+   `127.0.0.1 grolim-server` on the server itself. Use that name in the browser, not
+   `localhost`: the login redirects and the page's security policy only accept `PUBLIC_HOST`.
+2. **Trust the local CA.** Import `nginx/certs/ca.crt` in the trust store of the browser or of
+   the operating system (see [HTTPS reverse proxy](#https-reverse-proxy)).
+
+Then open <https://grolim-server/grolim/> and press **Log in**.
 
 - **users** press **Sign up** on the login page and create their own account (username, name,
   email, password of any length). They are ordinary users, with no access to the
   Authentik admin interface;
 - **the administrator** creates the user `akadmin` once, at
-  <https://localhost/auth/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
-  manage Authentik (<https://localhost/auth/if/admin/>), not as an everyday account.
+  <https://grolim-server/auth/if/flow/initial-setup/> (see [Authentik](#authentik-sso)). Use it only to
+  manage Authentik (<https://grolim-server/auth/if/admin/>), not as an everyday account.
 
 If you cloned without `--recurse-submodules`, the folder `database/` is empty:
 run `git submodule update --init`.
@@ -80,33 +94,44 @@ run `docker compose down -v` too: the database keeps the password it was created
 
 ## HTTPS reverse proxy
 
-The nginx container is the only published web entrypoint. Port 80 serves Homer; HTTPS uses one
-origin with path-based routing:
+The nginx container is the only published web entrypoint. Every web service is reached over
+HTTPS on one origin, `https://PUBLIC_HOST/`, with path-based routing (default host
+`grolim-server`). Port 80 only answers with a redirect to the same path over HTTPS.
 
 | Service | URL |
 |---|---|
-| Homer | `http://localhost/` or `https://localhost/` |
-| Frontend | `https://localhost/grolim/` |
-| Orchestrator | `https://localhost/orchestrator/` |
-| SSO | `https://localhost/sso/` |
-| API | `https://localhost/api/docs` |
-| Authentik | `https://localhost/auth/` |
-| Portainer | `https://localhost/portainer/` |
+| Homer | `https://grolim-server/` |
+| Frontend | `https://grolim-server/grolim/` |
+| Orchestrator | `https://grolim-server/orchestrator/` |
+| SSO | `https://grolim-server/sso/` |
+| API | `https://grolim-server/api/docs` |
+| Authentik | `https://grolim-server/auth/` |
+| Portainer | `https://grolim-server/portainer/` |
 
-Generate the local CA and server certificates before starting Compose:
+TLS ends at nginx: inside the Compose network the services keep talking plain HTTP, and nginx
+tells them the browser used HTTPS (`X-Forwarded-Proto`).
+
+`make init` generates the local CA and the server certificates for `PUBLIC_HOST`. To create them
+by hand (OpenSSL 3.5 or newer):
 
 ```
-./tools/create_tls_certificates.sh
+./tools/create_tls_certificates.sh grolim-server
 docker compose up -d
 ```
 
+To change the host name later, run `make init PUBLIC_HOST=newname` (it also replaces `.env`, see
+above), or set `PUBLIC_HOST` in `.env` and run
+`./tools/create_tls_certificates.sh newname nginx/certs --force`, then `docker compose up -d`.
+
 The script enables the hybrid `X25519MLKEM768` post-quantum key exchange when the nginx image
 uses OpenSSL 3.5 or newer, and also creates an ML-DSA-65 server certificate. Install
-`nginx/certs/ca.crt` in the client trust store. Path-based routing avoids service-specific DNS
+`nginx/certs/ca.crt` in the client trust store. The certificate is valid for `PUBLIC_HOST`,
+`localhost`, `127.0.0.1` and `::1`. Path-based routing avoids service-specific DNS
 records; clients only need to resolve the one host used for the deployment.
 
-The PostgreSQL port remains `5432` for non-HTTP database access. The application web ports are
-not published on the host; nginx reaches them over the Compose network.
+The PostgreSQL port remains `5432` for non-HTTP database access. The application web ports
+(including the orchestrator's `8004`) are not published on the host; nginx reaches them over the
+Compose network.
 
 The first start takes about 30 seconds more: until Authentik has applied the blueprint, the
 discovery document below answers `404`.
@@ -166,22 +191,24 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 | `OLLAMA_CPU_SHARES`, `OLLAMA_SHM_SIZE` | Optional container CPU priority and shared-memory settings; defaults are `2048` and `1gb` |
 | `HC_UUID`, `SLEEP_MINUTES`, `REQUEST_TIMEOUT` | Healthcheck: UUID of the healthchecks.io check, minutes between two pings (`30`) and timeout of each ping (`10`) |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
-| `FRONTEND_URL` | SSO service: where the browser goes after login, `https://grolim-server/grolim/` (the frontend) |
-| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: browser-facing paths (defaults to `https://grolim-server/orchestrator` and `https://grolim-server/sso`). They are separate from `SSO_URL`, the internal address used by the orchestrator |
+| `PUBLIC_HOST` | Host name or IP address the browsers use (default `grolim-server`). The browser-facing URLs below are built from it as `https://${PUBLIC_HOST}/...`, and the TLS certificate is issued for it |
+| `OIDC_AUTHORIZE_URL`, `OIDC_END_SESSION_URL`, `OIDC_REDIRECT_URI`, `SSO_PUBLIC_URL` | SSO service and Authentik blueprint: browser-facing login and logout URLs, all under `https://${PUBLIC_HOST}/` |
+| `FRONTEND_URL` | SSO service: where the browser goes after login, `https://${PUBLIC_HOST}/grolim/` (the frontend) |
+| `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: browser-facing paths (defaults to `https://${PUBLIC_HOST}/orchestrator/` and `https://${PUBLIC_HOST}/sso`). Keep the trailing `/` on the orchestrator URL: it is also the page's CSP `connect-src`. They are separate from `SSO_URL`, the internal address used by the orchestrator |
 | `TELEGRAM_BOT_USERNAME` | Optional, frontend: username of the bot, adds an *Open the bot* link to the Telegram pop-up |
 
 `.env` is ignored by git: never commit it. Compose refuses to start if a required secret is missing.
 
 ## Authentik (SSO)
 
-1. Open <https://localhost/auth/if/flow/initial-setup/> and create the admin user (`akadmin`).
+1. Open <https://grolim-server/auth/if/flow/initial-setup/> and create the admin user (`akadmin`).
    This is done once per database and is stored only in the local Authentik database.
 2. Nothing else to click: at startup Authentik applies the blueprint
    `authentik/blueprints/grocery-oidc.yaml`, which creates:
    - the OAuth2/OIDC provider `grocery-sso-provider` (client id `grocery-sso`, confidential client,
      scopes `openid profile email`, RS256 signatures);
    - the application `Grocery List Manager` (slug `grocery`);
-   - the only allowed redirect URI: `https://grolim-server/sso/auth/callback`.
+   - the only allowed redirect URI: `OIDC_REDIRECT_URI`, i.e. `https://${PUBLIC_HOST}/sso/auth/callback`.
 
    It also applies `authentik/blueprints/grocery-enrollment.yaml`, which adds **Sign up** to the
    login page: the flow `grocery-enrollment` asks for username, name, email and password (any
@@ -190,7 +217,7 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 3. Check that it works: the discovery document must answer.
 
 ```
-curl --cacert nginx/certs/ca.crt https://localhost/auth/application/o/grocery/.well-known/openid-configuration
+curl --cacert nginx/certs/ca.crt https://grolim-server/auth/application/o/grocery/.well-known/openid-configuration
 ```
 
 Useful addresses for the services that use it:
@@ -221,9 +248,9 @@ run `docker compose down -v` to recreate it.
 ## Notes
 
 - The `change-me` values in `.env.example` are placeholders: `./tools/setup_env.sh` replaces all of
-  them. `./tools/gen_auth_secrets.sh` only prints two new Authentik secrets, for whoever edits `.env` by hand.
-- Ports 5432, 9000 and 9443 are published on the host for development. Internal services
-  (Ollama, categorizer, adapters) will not be exposed.
+  them.
+- Only ports 80, 443 (nginx) and 5432 (PostgreSQL, for development) are published on the host.
+  Internal services (Ollama, categorizer, adapters) are not exposed.
 
 ## Authors
 - Palmieri Filippo @FilizZPalm

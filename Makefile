@@ -1,7 +1,10 @@
-.PHONY: init clean
+.PHONY: init clean serve remove-project
 
 INIT_IMAGE ?= grolim-deploy-init
 INIT_CONTAINER ?= grolim-deploy-init-container
+# Host name (or IP) the browsers use, e.g. make init PUBLIC_HOST=myhost.
+# Empty: the default from .env.example (grolim-server).
+PUBLIC_HOST ?=
 
 ifeq ($(OS),Windows_NT)
 MKDIR_CERTS = powershell.exe -NoProfile -Command "New-Item -ItemType Directory -Force -Path 'nginx/certs' | Out-Null"
@@ -17,7 +20,7 @@ init:
 	git config core.hooksPath .githooks
 	docker build --pull -f Dockerfile.init -t $(INIT_IMAGE) .
 	-docker rm -f $(INIT_CONTAINER)
-	docker run --name $(INIT_CONTAINER) $(INIT_IMAGE)
+	docker run --name $(INIT_CONTAINER) -e PUBLIC_HOST=$(PUBLIC_HOST) $(INIT_IMAGE)
 	docker cp $(INIT_CONTAINER):/app/.env .env
 	$(MKDIR_CERTS)
 	docker cp $(INIT_CONTAINER):/app/nginx/certs/. nginx/certs

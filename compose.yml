@@ -75,7 +75,7 @@ services:
         condition: service_healthy
     restart: "no"
 
-  # Authentik web server. nginx exposes it as https://grolim-server/auth/.
+  # Authentik web server. nginx exposes it as https://${PUBLIC_HOST}/auth/.
   authentik-server:
     image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2025.10.0}
     container_name: authentik-server
@@ -124,11 +124,16 @@ services:
       # Seconds to wait for Ollama: enough to load the model if it is not loaded yet
       OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-60}
 
+  # REST API, exposed by nginx at https://${PUBLIC_HOST}/api/.
   db-backend:
     image: ghcr.io/sdegrocerylistmanager/db-backend:latest
     container_name: db-backend
     env_file:
       - .env
+    environment:
+      # Server used by the Swagger UI at /api/docs ("Try it out"): the public
+      # HTTPS origin, since the API paths already start with /api/
+      PUBLIC_API_URL: https://${PUBLIC_HOST:-grolim-server}
     depends_on:
       postgres:
         condition: service_healthy
@@ -143,28 +148,30 @@ services:
 
   # Process-centric service: the only entry point of the frontend.
   # Composes SSO, backend, categorizer and Telegram adapter; it needs no secret.
+  # No published port: browsers reach it only over HTTPS, through nginx at
+  # https://${PUBLIC_HOST}/orchestrator/.
   grocery-orchestrator:
     image: ghcr.io/sdegrocerylistmanager/grocery-orchestrator:latest
     container_name: grocery-orchestrator
     env_file:
       - .env
-    ports:
-      - "8004:8004"
     depends_on:
       - grocery-sso-service
       - db-backend
       - grocery-categorizer
       - grocery-telegram-adapter
 
-  # Web UI, exposed by nginx at https://grolim-server/grolim/.
+  # Web UI, exposed by nginx at https://${PUBLIC_HOST}/grolim/.
   # No env_file: it needs no secret, and its URLs are the ones the BROWSER uses,
   # while SSO_URL in .env is the internal address used by the orchestrator.
   grocery-frontend:
     image: ghcr.io/sdegrocerylistmanager/grocery-frontend:latest
     container_name: grocery-frontend
     environment:
-      ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-https://grolim-server/orchestrator}
-      SSO_URL: ${PUBLIC_SSO_URL:-https://grolim-server/sso}
+      # The trailing / matters: this URL is also the CSP connect-src of the page,
+      # and a CSP path without it matches that exact path only, blocking the API.
+      ORCHESTRATOR_URL: ${PUBLIC_ORCHESTRATOR_URL:-https://${PUBLIC_HOST:-grolim-server}/orchestrator/}
+      SSO_URL: ${PUBLIC_SSO_URL:-https://${PUBLIC_HOST:-grolim-server}/sso}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health || exit 1"]
@@ -172,7 +179,7 @@ services:
       timeout: 3s
       retries: 5
 
-  # Container management UI, exposed by nginx at https://grolim-server/portainer/.
+  # Container management UI, exposed by nginx at https://${PUBLIC_HOST}/portainer/.
   portainer:
     image: portainer/portainer-ce:latest
     container_name: portainer
@@ -184,6 +191,7 @@ services:
     command: --base-url /portainer
     restart: unless-stopped
 
+  # Dashboard, exposed by nginx at https://${PUBLIC_HOST}/.
   homer:
     image: b4bz/homer
     container_name: homer
@@ -203,6 +211,10 @@ services:
       - .env
     restart: on-failure:10
 
+  # The only published web entry point. It terminates TLS and forwards plain HTTP
+  # on the Compose network; port 80 only redirects to HTTPS.
+  # The TLS settings (ML-DSA certificate, X25519MLKEM768) need OpenSSL 3.5+,
+  # which the Debian trixie based nginx images include.
   https-proxy:
     image: nginx:latest
     container_name: https-proxy
