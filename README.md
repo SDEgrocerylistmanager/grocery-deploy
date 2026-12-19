@@ -43,8 +43,9 @@ Each of our services has its own repository with its own CI, which publishes the
 
 Requirements:
 
-- Git, Docker with Docker Compose, and Make. Windows does not include Make: install it first.
-  The Makefile also uses PowerShell there, which is included with current Windows versions;
+- Git, Docker with Docker Compose, and Make. Windows does not include Make: see
+  [Make on Windows](#make-on-windows). The Makefile also uses PowerShell there, which is included
+  with current Windows versions;
 - at least 6 GB of RAM for Docker (Docker Desktop: Settings → Resources), for the language model
   (less is enough without it, see *Without the language model* below);
 - ports 80, 443 and 5432 free on the host.
@@ -123,6 +124,18 @@ docker compose up -d --scale ollama=0 --scale ollama-model=0
 
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.
+
+### Make on Windows
+
+One way is [Chocolatey](https://chocolatey.org/install), a package manager for Windows. Install it
+with the command on its page, then open a new PowerShell **as administrator** and run:
+
+```
+choco install make -y
+```
+
+Close it and open a **new, normal** PowerShell window: the ones already open do not find the new
+command. `make --version` must print the version. Use this window for the steps above.
 
 ### Trust the local CA
 
