@@ -45,7 +45,8 @@ Requirements:
 
 - Git, Docker with Docker Compose, and Make. Windows does not include Make: install it first.
   The Makefile also uses PowerShell there, which is included with current Windows versions;
-- at least 6 GB of RAM for Docker (Docker Desktop: Settings → Resources), for the language model;
+- at least 6 GB of RAM for Docker (Docker Desktop: Settings → Resources), for the language model
+  (less is enough without it, see *Without the language model* below);
 - ports 80, 443 and 5432 free on the host.
 
 ```
@@ -107,6 +108,14 @@ items that USDA and its keyword rules do not know; without a usable model those 
 RAM. On Apple Silicon also set
 `OLLAMA_NUM_THREAD` to the number of performance cores (4 on an M1/M2): with the efficiency
 cores too the model is about 3 times slower.
+
+**Without the language model:** on a computer with little RAM, start the stack without Ollama. The
+items it would have sorted stay in `Other`, everything else works. Use this command every time,
+because a plain `docker compose up -d` starts Ollama again:
+
+```
+docker compose up -d --scale ollama=0 --scale ollama-model=0
+```
 
 `./tools/setup_env.sh` refuses to overwrite an existing `.env`. With `--force` it does, but then
 run `docker compose down -v` too: the database keeps the password it was created with.
