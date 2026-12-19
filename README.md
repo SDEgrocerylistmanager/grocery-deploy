@@ -163,15 +163,17 @@ The nginx container is the only published web entrypoint. Every web service is r
 HTTPS on one origin, `https://PUBLIC_HOST/`, with path-based routing (default host
 `grolim-server`). Port 80 only answers with a redirect to the same path over HTTPS.
 
-| Service | URL |
-|---|---|
-| Homer | `https://grolim-server/` |
-| Frontend | `https://grolim-server/grolim/` |
-| Orchestrator | `https://grolim-server/orchestrator/` |
-| SSO | `https://grolim-server/sso/` |
-| API | `https://grolim-server/api/docs` |
-| Authentik | `https://grolim-server/auth/` |
-| Portainer | `https://grolim-server/portainer/` |
+| Service | Path | Page to open |
+|---|---|---|
+| Homer | `/` | <https://grolim-server/> |
+| Frontend | `/grolim/` | <https://grolim-server/grolim/> |
+| Orchestrator | `/orchestrator/` | <https://grolim-server/orchestrator/api/docs/> (API docs) |
+| SSO | `/sso/` | <https://grolim-server/sso/docs> (API docs) |
+| db-backend | `/api/` | <https://grolim-server/api/docs/> (API docs) |
+| Authentik | `/auth/` | <https://grolim-server/auth/> |
+| Portainer | `/portainer/` | <https://grolim-server/portainer/> |
+
+The orchestrator and the SSO service have no home page: their bare path answers `404`.
 
 TLS ends at nginx: inside the Compose network the services keep talking plain HTTP, and nginx
 tells them the browser used HTTPS (`X-Forwarded-Proto`).
