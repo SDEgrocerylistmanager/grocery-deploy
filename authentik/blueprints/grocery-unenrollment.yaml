@@ -1,0 +1,81 @@
+# Authentik blueprint: lets users delete their own Authentik account.
+# The frontend deletes the app data first (orchestrator DELETE /api/v1/me), then
+# sends the browser here through grocery-sso-service's /auth/delete-account
+# (OIDC_DELETE_ACCOUNT_URL). Based on Authentik's example
+# blueprints/example/flows-unenrollment.yaml, with a confirmation page in front.
+version: 1
+metadata:
+  name: Grocery List Manager - Delete account
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  # Only for the logged-in user, who deletes themselves
+  - model: authentik_flows.flow
+    id: flow
+    identifiers:
+      slug: grocery-unenrollment
+    attrs:
+      name: Grocery List Manager delete account
+      title: Delete your account
+      designation: unenrollment
+      authentication: require_authenticated
+
+  # Confirmation page. The flow is opened by a plain link, and the user delete
+  # stage runs as soon as it is reached: without this page any site could delete
+  # the account of a logged-in user just by linking here. The text is in both
+  # placeholder and initial_value, as Authentik versions differ on which one a
+  # static field shows.
+  - model: authentik_stages_prompt.prompt
+    id: field-warning
+    identifiers:
+      name: grocery-unenrollment-field-warning
+    attrs:
+      field_key: delete_account_warning
+      label: Delete your account
+      type: static
+      required: false
+      placeholder: &warning >-
+        Your Grocery List Manager login will be deleted permanently.
+        Press Continue to delete it, or close this page to keep it.
+      initial_value: *warning
+      order: 0
+  - model: authentik_stages_prompt.promptstage
+    id: confirm-stage
+    identifiers:
+      name: grocery-unenrollment-confirm
+    attrs:
+      fields:
+        - !KeyOf field-warning
+      validation_policies: []
+
+  # Deletes the user (and ends their session)
+  - model: authentik_stages_user_delete.userdeletestage
+    id: delete-stage
+    identifiers:
+      name: grocery-unenrollment-user-delete
+
+  # Back to the frontend, which shows its login page
+  - model: authentik_stages_redirect.redirectstage
+    id: redirect-stage
+    identifiers:
+      name: grocery-unenrollment-back-to-frontend
+    attrs:
+      mode: static
+      target_static: !Env [FRONTEND_URL, "https://grolim-server/grolim/"]
+      keep_context: false
+
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf confirm-stage
+      order: 0
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf delete-stage
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf redirect-stage
+      order: 20

@@ -16,6 +16,7 @@
 | `Makefile` | `make init` creates `.env` and the certificates, and enables the commit message hook |
 | `authentik/blueprints/grocery-oidc.yaml` | Authentik blueprint: creates the OIDC provider and application |
 | `authentik/blueprints/grocery-enrollment.yaml` | Authentik blueprint: the *Sign up* flow, so users create their own account |
+| `authentik/blueprints/grocery-unenrollment.yaml` | Authentik blueprint: the *Delete account* flow, so users delete their own Authentik account |
 
 ## Services started today
 
@@ -177,7 +178,6 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 |---|---|
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` | Database, shared by the application and Authentik |
 | `AUTHENTIK_POSTGRESQL__HOST`, `AUTHENTIK_POSTGRESQL__NAME`, `AUTHENTIK_POSTGRESQL__USER`, `AUTHENTIK_POSTGRESQL__PASSWORD` | Authentik connection to the same database: must match the four `POSTGRES_*` values (the script keeps them in sync) |
-| `LOCAL_JWT_SECRET` | `db-backend`: signs its local tokens (`POST /auth/login`), at least 32 bytes. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_SECRET_KEY` | Secret used by Authentik to sign its own data. Generate it with `openssl rand -base64 60 \| tr -d "\n"` |
 | `AUTHENTIK_OIDC_CLIENT_SECRET` | Secret of the OIDC client used by `grocery-sso-service`. Generate it with `openssl rand -hex 32` |
 | `AUTHENTIK_TAG` | Authentik version (default `2025.10.0`) |
@@ -192,7 +192,7 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
 | `HC_UUID`, `SLEEP_MINUTES`, `REQUEST_TIMEOUT` | Healthcheck: UUID of the healthchecks.io check, minutes between two pings (`30`) and timeout of each ping (`10`) |
 | `TELEGRAM_BOT_TOKEN` | Optional, Telegram adapter: token of the bot from @BotFather (without it sharing answers `503`) |
 | `PUBLIC_HOST` | Host name or IP address the browsers use (default `grolim-server`). The browser-facing URLs below are built from it as `https://${PUBLIC_HOST}/...`, and the TLS certificate is issued for it |
-| `OIDC_AUTHORIZE_URL`, `OIDC_END_SESSION_URL`, `OIDC_REDIRECT_URI`, `SSO_PUBLIC_URL` | SSO service and Authentik blueprint: browser-facing login and logout URLs, all under `https://${PUBLIC_HOST}/` |
+| `OIDC_AUTHORIZE_URL`, `OIDC_END_SESSION_URL`, `OIDC_DELETE_ACCOUNT_URL`, `OIDC_REDIRECT_URI`, `SSO_PUBLIC_URL` | SSO service and Authentik blueprint: browser-facing login, logout and account deletion URLs, all under `https://${PUBLIC_HOST}/` |
 | `FRONTEND_URL` | SSO service: where the browser goes after login, `https://${PUBLIC_HOST}/grolim/` (the frontend) |
 | `PUBLIC_ORCHESTRATOR_URL`, `PUBLIC_SSO_URL` | Optional, frontend: browser-facing paths (defaults to `https://${PUBLIC_HOST}/orchestrator/` and `https://${PUBLIC_HOST}/sso`). Keep the trailing `/` on the orchestrator URL: it is also the page's CSP `connect-src`. They are separate from `SSO_URL`, the internal address used by the orchestrator |
 | `TELEGRAM_BOT_USERNAME` | Optional, frontend: username of the bot, adds an *Open the bot* link to the Telegram pop-up |
@@ -214,6 +214,11 @@ to an Ollama container, so macOS uses the CPU fallback in this Compose stack.
    login page: the flow `grocery-enrollment` asks for username, name, email and password (any
    length, for the demo) and creates an *external* user, who can use the app but not the Authentik admin
    interface. Only `akadmin` is an administrator.
+
+   And `authentik/blueprints/grocery-unenrollment.yaml`: the flow `grocery-unenrollment`, opened
+   by *Settings → Delete account* in the frontend (through the SSO service's `/auth/delete-account`)
+   after the app data is deleted. It shows a confirmation page, deletes the Authentik user and goes
+   back to the frontend.
 3. Check that it works: the discovery document must answer.
 
 ```
