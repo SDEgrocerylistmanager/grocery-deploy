@@ -90,6 +90,10 @@ Before the first visit:
 
 Then open <https://grolim-server/grolim/> and press **Log in**.
 
+**On the first start, wait a minute or two before you log in.** Authentik still has to register the
+app: until then **Log in** shows `502 Bad Gateway` or *Client ID Error*. Wait, then open
+<https://grolim-server/grolim/> again.
+
 - **users** press **Sign up** on the login page and create their own account (username, name,
   email, password of any length). They are ordinary users, with no access to the
   Authentik admin interface;
@@ -272,7 +276,8 @@ whole file is missing: it does not check the single values, so replace every `ch
    `authentik/blueprints/grocery-oidc.yaml`, which creates:
    - the OAuth2/OIDC provider `grocery-sso-provider` (client id `grocery-sso`, confidential client,
      scopes `openid profile email`, RS256 signatures);
-   - the application `Grocery List Manager` (slug `grocery`);
+   - the application `Grocery List Manager` (slug `grocery`), also set as the default application:
+     ordinary users who log in from Authentik's own pages are sent to the app;
    - the only allowed redirect URI: `OIDC_REDIRECT_URI`, i.e. `https://${PUBLIC_HOST}/sso/auth/callback`.
 
    It also applies `authentik/blueprints/grocery-enrollment.yaml`, which adds **Sign up** to the

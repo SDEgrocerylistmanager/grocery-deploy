@@ -70,6 +70,7 @@ entries:
         - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
   # Application linked to the provider (the slug appears in the discovery URL)
   - model: authentik_core.application
+    id: grocery-application
     identifiers:
       slug: grocery
     attrs:
@@ -77,3 +78,19 @@ entries:
       provider: !KeyOf grocery-provider
       # URL opened by the application tile in Authentik: starts the login flow
       meta_launch_url: !Env [SSO_PUBLIC_URL, "https://grolim-server/sso/auth/login"]
+
+  # Where Authentik sends ordinary (external) users who logged in or signed up
+  # from its own pages instead of from the app: to the app. Without it they get
+  # "Permission denied", because only internal users can open Authentik's panel.
+  # It happens, for example, after the "Client ID Error" page shown while this
+  # blueprint is not applied yet (first start).
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Brand
+      required: false
+  - model: authentik_brands.brand
+    identifiers:
+      domain: authentik-default
+    attrs:
+      default_application: !KeyOf grocery-application
