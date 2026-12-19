@@ -11,7 +11,7 @@ services:
     icon: fas fa-rocket
     items:
       - name: authentik-initial-setup
-        subtitle: Create the initial Authentik administrator
+        subtitle: "First start only: create the administrator"
         icon: fas fa-user-plus
         url: /auth/if/flow/initial-setup/
         target: _blank

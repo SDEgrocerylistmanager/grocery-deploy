@@ -274,6 +274,15 @@ whole file is missing: it does not check the single values, so replace every `ch
 
 1. Open <https://grolim-server/auth/if/flow/initial-setup/> and create the admin user (`akadmin`).
    This is done once per database and is stored only in the local Authentik database.
+
+   **Finish it the first time you open the page:** Authentik then blocks it, so nobody else can
+   change the administrator's password. From then on *Flow does not apply to current user* is
+   normal: log in at <https://grolim-server/auth/if/admin/> instead. If you left the page without
+   setting the password, or forgot it, set a new one with:
+
+   ```
+   docker compose exec authentik-worker ak changepassword akadmin
+   ```
 2. Nothing else to click: at startup Authentik applies the blueprint
    `authentik/blueprints/grocery-oidc.yaml`, which creates:
    - the OAuth2/OIDC provider `grocery-sso-provider` (client id `grocery-sso`, confidential client,
