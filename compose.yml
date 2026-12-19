@@ -134,6 +134,11 @@ services:
       # Server used by the Swagger UI at /api/docs ("Try it out"): the public
       # HTTPS origin, since the API paths already start with /api/
       PUBLIC_API_URL: https://${PUBLIC_HOST:-grolim-server}
+      # Authentik serves under /auth/ (AUTHENTIK_WEB__PATH), so the issuer of its
+      # tokens and its JWKS URL contain /auth/ too: db-backend's built-in defaults
+      # do not, and it would reject every Authentik token. Same values as the SSO.
+      AUTHENTIK_ISSUER: ${OIDC_ISSUER:-http://authentik-server:9000/auth/application/o/grocery/}
+      AUTHENTIK_JWKS_URL: ${OIDC_JWKS_URL:-http://authentik-server:9000/auth/application/o/grocery/jwks/}
     depends_on:
       postgres:
         condition: service_healthy
