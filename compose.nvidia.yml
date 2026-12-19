@@ -1,0 +1,31 @@
+# Optional NVIDIA acceleration for Ollama.
+#
+# This file is intentionally not an automatic Compose override: GPU device
+# reservations are strict. Use it only after Docker can see an NVIDIA GPU:
+#   docker compose -f compose.yml -f compose.nvidia.yml up -d
+#
+# It is valid for native Linux and Docker Desktop on Windows with the WSL2
+# backend. The base compose.yml remains CPU-safe when no GPU is available.
+services:
+  ollama:
+    environment:
+      # Required only on NVIDIA Jetson ARM64 hosts; leave empty elsewhere.
+      JETSON_JETPACK: ${JETSON_JETPACK:-}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  ollama-model:
+    environment:
+      JETSON_JETPACK: ${JETSON_JETPACK:-}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -1,0 +1,21 @@
+# Optional Linux Vulkan acceleration for AMD and Intel GPUs.
+#
+# The generic Ollama image is used so Docker can select either amd64 or arm64
+# without an architecture-specific image. Activate this only on a Linux host
+# where /dev/dri exists:
+#   docker compose -f compose.yml -f compose.vulkan.yml up -d
+#
+# The default compose.yml has no device bind and therefore still works on
+# Docker Desktop/macOS, Windows without WSL2 GPU support, and CPU-only hosts.
+services:
+  ollama:
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      OLLAMA_VULKAN: "1"
+
+  ollama-model:
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      OLLAMA_VULKAN: "1"

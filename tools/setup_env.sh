@@ -5,13 +5,11 @@ set -eu
 cd "$(dirname "$0")/.."
 
 FORCE=0
-OLLAMA=0
 for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
-        --ollama) OLLAMA=1 ;;
-        -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "Unknown option: $arg (use --force, --ollama or --help)" >&2; exit 2 ;;
+        -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Unknown option: $arg (use --force or --help)" >&2; exit 2 ;;
     esac
 done
 
@@ -36,33 +34,6 @@ set_env() {
     cat "$ENV_TMP" > .env # keeps the permissions of .env
     rm -f "$ENV_TMP"
 }
-
-enable_ollama() {
-    set_env OLLAMA_MODEL "$OLLAMA_MODEL"
-    # The address of this computer as seen from the containers
-    set_env OLLAMA_URL http://host.docker.internal:11434
-    echo "Enabled the local model $OLLAMA_MODEL in .env."
-}
-
-# Download the model first: if this fails, .env is not touched
-if [ "$OLLAMA" -eq 1 ]; then
-    if ! command -v ollama >/dev/null 2>&1; then
-        echo "Error: Ollama is not installed. Get it from https://ollama.com/download" >&2
-        exit 1
-    fi
-    OLLAMA_MODEL=
-    if [ -f .env ]; then OLLAMA_MODEL=$(value_of OLLAMA_MODEL .env); fi
-    OLLAMA_MODEL=${OLLAMA_MODEL:-$(value_of OLLAMA_MODEL .env.example)}
-    if ! ollama pull "$OLLAMA_MODEL"; then
-        echo "Error: could not download $OLLAMA_MODEL. Is Ollama running?" >&2
-        exit 1
-    fi
-    if [ -f .env ] && [ "$FORCE" -ne 1 ]; then
-        enable_ollama
-        echo "Next: docker compose up -d"
-        exit 0
-    fi
-fi
 
 if [ -f .env ] && [ "$FORCE" -ne 1 ]; then
     echo "Error: .env already exists. Use --force to overwrite it" >&2
@@ -121,7 +92,6 @@ trap - EXIT
 chmod 600 .env
 
 echo "Created .env with new random secrets."
-if [ "$OLLAMA" -eq 1 ]; then enable_ollama; fi
 echo "Optional: add USDA_API_KEY and TELEGRAM_BOT_TOKEN to .env."
 
 if [ ! -f database/init/init_tables.sql ]; then
