@@ -23,19 +23,46 @@ if ! openssl list -public-key-algorithms 2>/dev/null | grep -q 'ML-DSA-65'; then
     exit 1
 fi
 
+# Succeeds if $1 is an IPv4 or IPv6 address rather than a host name.
+# IPv6 addresses always contain a colon, which a host name never does.
+is_ip_address() {
+    local host="$1"
+    [[ "$host" == *:* || "$host" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]
+}
+
 # Prints the [ alt_names ] entries of the certificate, one per line, e.g.
 #   DNS.1 = grolim-server
 #   IP.1 = 127.0.0.1
 # $1 is the public host: a host name OR an IP address (PUBLIC_HOST in .env).
+# An IP address goes in an IP entry: browsers ignore one written in a DNS entry
+# (NET::ERR_CERT_COMMON_NAME_INVALID).
 # localhost, 127.0.0.1 and ::1 are always included, for use on the server itself.
 alt_names_for() {
     local host="$1"
-    # TODO: an IP address in a DNS entry is ignored by browsers
-    # (NET::ERR_CERT_COMMON_NAME_INVALID): it must be an IP entry instead.
-    printf 'DNS.1 = %s\n' "$host"
-    printf 'DNS.2 = localhost\n'
-    printf 'IP.1 = 127.0.0.1\n'
-    printf 'IP.2 = ::1\n'
+    local -a dns_names=(localhost) ip_addresses=(127.0.0.1 ::1)
+    local entry
+    local -i i
+
+    # An IPv6 address is written in brackets in a URL, e.g. https://[fd00::1]/.
+    host="${host#[}"
+    host="${host%]}"
+
+    if is_ip_address "$host"; then
+        [[ " ${ip_addresses[*]} " == *" $host "* ]] || ip_addresses=("$host" "${ip_addresses[@]}")
+    else
+        [[ "$host" == localhost ]] || dns_names=("$host" "${dns_names[@]}")
+    fi
+
+    i=1
+    for entry in "${dns_names[@]}"; do
+        printf 'DNS.%d = %s\n' "$i" "$entry"
+        i+=1
+    done
+    i=1
+    for entry in "${ip_addresses[@]}"; do
+        printf 'IP.%d = %s\n' "$i" "$entry"
+        i+=1
+    done
 }
 
 config_file="$(mktemp)"
