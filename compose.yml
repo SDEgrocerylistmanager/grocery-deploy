@@ -105,7 +105,7 @@ services:
         condition: service_healthy
   # Process-centric service: OIDC login with Authentik and JWT validation
   grocery-sso-service:
-    image: ghcr.io/sdegrocerylistmanager/grocery-sso-service:latest
+    build: ./grocery-sso-service
     container_name: grocery-sso-service
     env_file:
       - .env
@@ -116,7 +116,7 @@ services:
   # Business logic service: assigns grocery items to supermarket departments.
   # Internal only: no published port, other services reach it at http://grocery-categorizer:8003
   grocery-categorizer:
-    image: ghcr.io/sdegrocerylistmanager/grocery-categorizer:latest
+    build: ./grocery-categorizer
     container_name: grocery-categorizer
     env_file:
       - .env
@@ -126,7 +126,7 @@ services:
 
   # REST API, exposed by nginx at https://${PUBLIC_HOST}/api/.
   db-backend:
-    image: ghcr.io/sdegrocerylistmanager/db-backend:latest
+    build: ./db-backend
     container_name: db-backend
     env_file:
       - .env
@@ -146,7 +146,7 @@ services:
   # Adapter to the Telegram Bot API. It has no authentication, so it is internal only:
   # no published port, the orchestrator reaches it at http://grocery-telegram-adapter:8005
   grocery-telegram-adapter:
-    image: ghcr.io/sdegrocerylistmanager/grocery-telegram-adapter:latest
+    build: ./grocery-telegram-adapter
     container_name: grocery-telegram-adapter
     env_file:
       - .env
@@ -156,7 +156,7 @@ services:
   # No published port: browsers reach it only over HTTPS, through nginx at
   # https://${PUBLIC_HOST}/orchestrator/.
   grocery-orchestrator:
-    image: ghcr.io/sdegrocerylistmanager/grocery-orchestrator:latest
+    build: ./grocery-orchestrator
     container_name: grocery-orchestrator
     env_file:
       - .env
@@ -170,7 +170,7 @@ services:
   # No env_file: it needs no secret, and its URLs are the ones the BROWSER uses,
   # while SSO_URL in .env is the internal address used by the orchestrator.
   grocery-frontend:
-    image: ghcr.io/sdegrocerylistmanager/grocery-frontend:latest
+    build: ./grocery-frontend
     container_name: grocery-frontend
     environment:
       # The trailing / matters: this URL is also the CSP connect-src of the page,

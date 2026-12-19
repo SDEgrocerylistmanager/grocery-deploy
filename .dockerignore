@@ -2,3 +2,12 @@
 .env
 nginx/certs/*
 !nginx/certs/.gitkeep
+
+# Submodules: built by their own compose services, not needed by Dockerfile.init
+database
+db-backend
+grocery-sso-service
+grocery-categorizer
+grocery-telegram-adapter
+grocery-orchestrator
+grocery-frontend
