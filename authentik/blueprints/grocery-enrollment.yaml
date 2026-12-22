@@ -14,7 +14,7 @@ entries:
     identifiers:
       slug: grocery-enrollment
     attrs:
-      name: Grocery List Manager sign up
+      name: GroLiM sign up
       title: Create your account
       designation: enrollment
       authentication: require_unauthenticated

@@ -14,7 +14,7 @@ entries:
     identifiers:
       slug: grocery-logout
     attrs:
-      name: Grocery List Manager logout
+      name: GroLiM logout
       title: Logging out
       designation: invalidation
       authentication: none
@@ -74,10 +74,60 @@ entries:
     identifiers:
       slug: grocery
     attrs:
-      name: Grocery List Manager
+      name: GroLiM
       provider: !KeyOf grocery-provider
       # URL opened by the application tile in Authentik: starts the login flow
       meta_launch_url: !Env [SSO_PUBLIC_URL, "https://grolim-server/sso/auth/login"]
+
+  # Login flow with "Welcome to GroLiM!" as heading instead of "Welcome to
+  # authentik!". It reuses the stages of Authentik's default login flow (same
+  # order and password policy) and is set as the brand's login flow below.
+  # Changing the default flow's title is not enough: Authentik's own blueprint
+  # may be applied after this one and put the old title back.
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Authentication flow
+      required: false
+  - model: authentik_flows.flow
+    id: login-flow
+    identifiers:
+      slug: grolim-authentication
+    attrs:
+      name: GroLiM login
+      title: Welcome to GroLiM!
+      designation: authentication
+      authentication: none
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf login-flow
+      stage: !Find [authentik_stages_identification.identificationstage, [name, default-authentication-identification]]
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    id: login-password-binding
+    identifiers:
+      target: !KeyOf login-flow
+      stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+      order: 20
+    attrs:
+      re_evaluate_policies: true
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf login-password-binding
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, default-authentication-flow-password-stage]]
+      order: 10
+    attrs:
+      failure_result: true
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf login-flow
+      stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
+      order: 30
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf login-flow
+      stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+      order: 100
 
   # Where Authentik sends ordinary (external) users who logged in or signed up
   # from its own pages instead of from the app: to the app. Without it they get
@@ -94,3 +144,7 @@ entries:
       domain: authentik-default
     attrs:
       default_application: !KeyOf grocery-application
+      # Name in the browser tab of Authentik's pages, instead of "authentik"
+      branding_title: GroLiM
+      # Login page of the app and of Authentik (see the login flow above)
+      flow_authentication: !KeyOf login-flow

@@ -300,8 +300,10 @@ whole file is missing: it does not check the single values, so replace every `ch
    `authentik/blueprints/grocery-oidc.yaml`, which creates:
    - the OAuth2/OIDC provider `grocery-sso-provider` (client id `grocery-sso`, confidential client,
      scopes `openid profile email`, RS256 signatures);
-   - the application `Grocery List Manager` (slug `grocery`), also set as the default application:
+   - the application `GroLiM` (slug `grocery`), also set as the default application:
      ordinary users who log in from Authentik's own pages are sent to the app;
+   - the login flow `grolim-authentication` ("Welcome to GroLiM!"), the same steps as Authentik's
+     default login, set with the title `GroLiM` on the default brand;
    - the only allowed redirect URI: `OIDC_REDIRECT_URI`, i.e. `https://${PUBLIC_HOST}/sso/auth/callback`.
 
    It also applies `authentik/blueprints/grocery-enrollment.yaml`, which adds **Sign up** to the
